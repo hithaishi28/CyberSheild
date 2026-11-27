@@ -7,13 +7,13 @@ from flask import Flask, jsonify, request, send_from_directory
 from werkzeug.exceptions import BadRequest, HTTPException, UnsupportedMediaType
 from werkzeug.utils import secure_filename
 
-from chatbot import ChatError, MAX_MESSAGE_CHARS, conversations, rate_limiter, reply as chatbot_reply
-from database import clear_history, connection, dashboard, init_db, save_analysis
-from detector import assess
-from multilingual import identify
-from ocr import extract_text, tesseract_executable
-from permission_mapper import PERMISSIONS, analyze as analyze_permissions
-from simulator import SCENARIOS
+from .chatbot import ChatError, MAX_MESSAGE_CHARS, conversations, rate_limiter, reply as chatbot_reply
+from .database import clear_history, connection, dashboard, init_db, save_analysis
+from .detector import assess
+from .multilingual import identify
+from .ocr import extract_text, tesseract_executable
+from .permission_mapper import PERMISSIONS, analyze as analyze_permissions
+from .simulator import SCENARIOS
 
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND_DIR = ROOT / "frontend"
