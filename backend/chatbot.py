@@ -11,7 +11,7 @@ MODEL_DEFAULT = "openai/gpt-oss-120b"
 MAX_HISTORY_MESSAGES = 12
 MAX_SESSIONS = 200
 SESSION_TTL_SECONDS = 60 * 60
-MAX_MESSAGE_CHARS = 4000
+MAX_MESSAGE_CHARS = 10000
 
 SYSTEM_PROMPT = """You are CyberShield AI, a calm, practical cybersecurity awareness educator.
 Explain scams and digital safety in clear language for beginners and senior citizens.
