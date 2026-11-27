@@ -1,7 +1,8 @@
 Flask==3.0.3
 gunicorn==22.0.0
 python-dotenv==1.0.1
-groq==0.1.13
+groq==1.7.0
+
 pytesseract==0.3.10
 opencv-python-headless==4.9.0.80
 Pillow==10.3.0
