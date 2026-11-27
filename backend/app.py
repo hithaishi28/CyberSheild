@@ -1,0 +1,442 @@
+from pathlib import Path
+import importlib.util
+import json
+import os
+import uuid
+from flask import Flask, jsonify, request, send_from_directory
+from werkzeug.exceptions import BadRequest, HTTPException, UnsupportedMediaType
+from werkzeug.utils import secure_filename
+
+from chatbot import ChatError, MAX_MESSAGE_CHARS, conversations, rate_limiter, reply as chatbot_reply
+from database import clear_history, connection, dashboard, init_db, save_analysis
+from detector import assess
+from multilingual import identify
+from ocr import extract_text, tesseract_executable
+from permission_mapper import PERMISSIONS, analyze as analyze_permissions
+from simulator import SCENARIOS
+
+ROOT = Path(__file__).resolve().parents[1]
+FRONTEND_DIR = ROOT / "frontend"
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).resolve().parent / ".env")
+except ImportError:
+    pass  # Environment variables can still be configured by the shell/service.
+
+UPLOADS = ROOT / "uploads"
+UPLOADS.mkdir(exist_ok=True)
+app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
+init_db()
+
+PAGE_ROUTES = {
+    "detector": "detector.html",
+    "simulator": "simulator.html",
+    "visualizer": "visualizer.html",
+    "permissions": "permissions.html",
+    "learn": "learn.html",
+    "dashboard": "dashboard.html",
+    "resources": "resources.html",
+}
+
+
+@app.after_request
+def security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
+
+
+@app.get("/")
+def home():
+    return send_from_directory(FRONTEND_DIR, "index.html")
+
+
+@app.get("/<page>")
+def feature_page(page):
+    clean = page[:-5] if page.endswith(".html") else page
+    if clean in PAGE_ROUTES:
+        return send_from_directory(FRONTEND_DIR, PAGE_ROUTES[clean])
+    if page in {"style.css", "script.js", "chatbot.css", "chatbot.js"}:
+        return send_from_directory(FRONTEND_DIR, page)
+    return error("Not found.", 404)
+
+
+@app.get("/assets/<path:asset>")
+def frontend_assets(asset):
+    target = (FRONTEND_DIR / "assets" / asset).resolve()
+    assets_root = (FRONTEND_DIR / "assets").resolve()
+    if assets_root not in target.parents or not target.is_file():
+        return error("Not found.", 404)
+    return send_from_directory(assets_root, asset)
+
+
+def error(message, status=400):
+    return jsonify({"error": message}), status
+
+
+def json_body():
+    if not request.is_json:
+        return None, error("Send this request as application/json.", 415)
+    try:
+        data = request.get_json()
+    except (BadRequest, UnsupportedMediaType):
+        return None, error("Request body is not valid JSON.")
+    if not isinstance(data, dict):
+        return None, error("JSON body must be an object.")
+    return data, None
+
+
+@app.errorhandler(413)
+def too_large(_):
+    return error("Upload exceeds the 8 MB limit.", 413)
+
+
+@app.errorhandler(Exception)
+def unexpected_error(exc):
+    if isinstance(exc, HTTPException):
+        return error(exc.description, exc.code or 500)
+    app.logger.exception("Unhandled request error")
+    if request.path.startswith("/api/"):
+        return error("The server could not complete this request. Check the Flask server log for details.", 500)
+    return error("The server could not complete this request.", 500)
+
+
+@app.get("/api/health")
+def health():
+    return jsonify({
+        "ok": True,
+        "service": "CyberShield local awareness API",
+        "capabilities": {
+            "ocr_python_dependencies": all(importlib.util.find_spec(name) is not None for name in ("cv2", "pytesseract")),
+            "tesseract_available": tesseract_executable() is not None,
+            "groq_sdk_available": importlib.util.find_spec("groq") is not None,
+            "groq_configured": bool(os.environ.get("GROQ_API_KEY", "").strip()),
+        },
+    })
+
+
+@app.post("/api/analyze/message")
+def message_analysis():
+    data, failure = json_body()
+    if failure:
+        return failure
+    text = data.get("text", "")
+    if not isinstance(text, str) or len(text) > 10000:
+        return error("Message must be text no longer than 10,000 characters.")
+    language_choice = data.get("language", "auto")
+    if language_choice not in {"auto", "en", "hi", "kn"}:
+        return error("Language must be auto, en, hi, or kn.")
+    try:
+        result = assess(text)
+    except ValueError as e:
+        return error(str(e))
+    language = identify(text, language_choice)
+    result.update({
+        "language": language,
+        "explanation": "We matched visible wording against common scam signals. No external service received your message.",
+    })
+    result["id"] = save_analysis("message", text, language, result["score"], result["category"])
+    return jsonify(result)
+
+
+@app.post("/api/analyze/screenshot")
+def screenshot_analysis():
+    f = request.files.get("image")
+    if not f or not f.filename:
+        return error("Choose a screenshot image first.")
+    if Path(f.filename).suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp", ".bmp"}:
+        return error("Supported formats: PNG, JPG, JPEG, WEBP, BMP.")
+    path = UPLOADS / ("scan_" + uuid.uuid4().hex + "_" + (secure_filename(f.filename) or "image"))
+    try:
+        f.save(path)
+        text = extract_text(path)
+        if len(text) < 4:
+            return error("No readable text was found. Try a clearer screenshot with larger text.")
+        result = assess(text)
+        language = identify(text)
+        result.update({
+            "text": text,
+            "language": language,
+            "explanation": "OCR extracted visible text, then the local rule-based detector checked for common warning patterns.",
+        })
+        result["id"] = save_analysis("screenshot", text, language, result["score"], result["category"])
+        return jsonify(result)
+    except ValueError as e:
+        return error(str(e))
+    except RuntimeError as e:
+        return error(str(e), 503)
+    finally:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+@app.get("/api/simulator/scenarios")
+def scenarios():
+    return jsonify(SCENARIOS)
+
+
+@app.post("/api/simulator/progress")
+def simulator_progress():
+    data, failure = json_body()
+    if failure:
+        return failure
+    scenario = data.get("scenario")
+    score = data.get("score")
+    if scenario not in {s["id"] for s in SCENARIOS} or not isinstance(score, int) or isinstance(score, bool) or not 0 <= score <= 100:
+        return error("Provide a valid scenario and score from 0 to 100.")
+    with connection() as db:
+        db.execute("INSERT INTO simulator_progress(scenario,score) VALUES(?,?)", (scenario, score))
+    return jsonify({"saved": True})
+
+
+@app.get("/api/attack-chain")
+def attack_chain():
+    data = {
+        "phishing": [
+            ("Initial contact", "An unexpected message, email, or call arrives.", "Unknown sender or unexpected attachment", "Pause; do not open links.", "Low", "“Your parcel delivery failed — reschedule at http://bit.ly/...”"),
+            ("Social pressure", "The message creates urgency, fear, or an attractive promise.", "Threats, deadlines, secrecy", "Slow down and check independently.", "Elevated", "“Act within 2 hours or your service will be suspended.”"),
+            ("Interaction", "A person may reply, tap a link, or install a file.", "Unfamiliar domain or unusual request", "Use the official app or known website.", "Medium", "A lookalike sign-in page mimics your bank or email portal."),
+            ("Information exposure", "Credentials or personal details may be requested.", "OTP, password, PIN requests", "Never share authentication codes.", "High", "The form asks for your password and 6-digit OTP."),
+            ("Account or financial risk", "Exposed details may enable account misuse.", "Unrequested sign-in or transaction alerts", "Contact the bank via its official channel.", "Critical", "Unauthorized sign-in or transfer alert arrives."),
+            ("Impact", "Money, privacy, or access may be affected.", "Unexpected loss or account changes", "Report promptly and preserve evidence.", "Critical", "Call 1930 and file a complaint at cybercrime.gov.in."),
+        ],
+        "kyc": [
+            ("Unexpected KYC alert", "A message claims verification is urgently required.", "Account-block threat", "Open the bank's official app directly.", "Low", "“Dear customer, your bank KYC has expired today.”"),
+            ("Urgency", "A short deadline pushes a rushed decision.", "Immediate suspension warning", "Pause and contact the institution independently.", "Elevated", "“Update within 30 minutes to avoid permanent freeze.”"),
+            ("Link or form", "The message may direct you to a lookalike form.", "Misspelled or unfamiliar domain", "Do not use the message link.", "Medium", "A shortened URL opens a cloned web form."),
+            ("Data request", "Sensitive details may be requested.", "OTP, PIN, or password request", "Never disclose credentials.", "High", "A caller asks for an OTP to complete KYC."),
+            ("Misuse risk", "Details can put an account at risk.", "Unrecognized activity", "Call your bank using a trusted number.", "Critical", "Account login or debit happens without consent."),
+            ("Response", "A rushed action can lead to loss.", "Pressure to pay a fee", "Report suspected financial fraud quickly.", "Critical", "Preserve SMS/call logs and call 1930 immediately."),
+        ],
+        "arrest": [
+            ("Threatening call", "A caller claims to be an authority.", "Unverified identity or case", "End the call; verify independently.", "Low", "“This is Police Cyber Cell; your Aadhaar is in a parcel case.”"),
+            ("Fear and isolation", "The caller may demand secrecy or constant video contact.", "Threats, isolation, no time to think", "Speak with someone you trust.", "Elevated", "“Stay on Skype/WhatsApp video and tell nobody.”"),
+            ("Demand", "Money or personal information may be demanded.", "Transfer to clear your name", "Do not transfer money or share codes.", "High", "“Move funds to an RBI verification account now.”"),
+            ("Coercion", "Pressure can prevent independent checking.", "Instructions to stay on call", "Disconnect and use official contacts.", "High", "Caller displays fake badges or forged warrant PDFs."),
+            ("Financial risk", "Payments may be difficult to recover.", "Urgent transfer request", "Contact your bank if money was sent.", "Critical", "Victim feels forced into sending UPI or RTGS transfer."),
+            ("Report", "Preserved evidence supports reporting.", "Call records or payment details", "In India, call 1930 promptly for cyber financial fraud.", "Critical", "Report immediately at cybercrime.gov.in with UTR & call logs."),
+        ],
+    }
+    kind = request.args.get("type", "phishing")
+    if kind not in data:
+        return error("Unknown attack-chain type.")
+    return jsonify([
+        {"title": a, "explanation": b, "warning": c, "prevention": d, "risk_level": e, "example": f}
+        for a, b, c, d, e, f in data[kind]
+    ])
+
+
+@app.get("/api/permissions")
+def permission_list():
+    return jsonify(PERMISSIONS)
+
+
+@app.post("/api/permissions/analyze")
+def permission_analysis():
+    data, failure = json_body()
+    if failure:
+        return failure
+    ids = data.get("permissions", [])
+    valid_ids = {p["id"] for p in PERMISSIONS}
+    if not isinstance(ids, list) or any(not isinstance(p, str) or p not in valid_ids for p in ids):
+        return error("Permissions must be a list of supported permission IDs.")
+    ids = list(dict.fromkeys(ids))
+    result = analyze_permissions(ids)
+    with connection() as db:
+        db.execute("INSERT INTO permission_reviews(permissions,risk) VALUES(?,?)", (json.dumps(ids), result["risk"]))
+    return jsonify(result)
+
+
+QUIZ = [
+    {
+        "topic": "OTP Safety",
+        "q": "A caller asks you to read out an OTP to stop an account block. What should you do?",
+        "options": ["Share it if they know your name", "Do not share it; contact the bank using its official channel", "Send a screenshot of the OTP"],
+        "answer": 1,
+        "why": "Banks and legitimate services do not need you to disclose your OTP.",
+    },
+    {
+        "topic": "Digital Arrest",
+        "q": "A message threatens arrest unless you transfer money immediately. What is safest?",
+        "options": ["Transfer a small amount first", "Stay on the call and comply", "End contact, tell someone you trust, and verify independently"],
+        "answer": 2,
+        "why": "Urgency, fear, secrecy, and payment demands are strong warning signs.",
+    },
+    {
+        "topic": "App Permissions",
+        "q": "An app requests location access all the time, but only shows a calculator. What should you do?",
+        "options": ["Allow it because all apps need location", "Deny it and review whether the app is trustworthy", "Give it contacts too"],
+        "answer": 1,
+        "why": "Permissions should fit the app's purpose. A permission alone does not prove malicious intent.",
+    },
+    {
+        "topic": "Suspicious Links",
+        "q": "A familiar contact sends an unexpected link. What is a good first step?",
+        "options": ["Open it quickly", "Verify with them through another channel", "Forward it to a group"],
+        "answer": 1,
+        "why": "Accounts can be compromised. Verify unexpected links without redistributing them.",
+    },
+]
+
+
+@app.get("/api/quiz")
+def quiz():
+    return jsonify([{k: v for k, v in q.items() if k != "answer"} for q in QUIZ])
+
+
+@app.post("/api/quiz/submit")
+def quiz_submit():
+    data, failure = json_body()
+    if failure:
+        return failure
+    answers = data.get("answers")
+    if not isinstance(answers, list) or len(answers) != len(QUIZ) or any(not isinstance(x, int) or isinstance(x, bool) or x not in (0, 1, 2) for x in answers):
+        return error("Submit one valid choice for every quiz question.")
+    score = sum(a == q["answer"] for a, q in zip(answers, QUIZ))
+    with connection() as db:
+        db.execute("INSERT INTO quiz_results(score,total) VALUES(?,?)", (score, len(QUIZ)))
+    return jsonify({
+        "score": score,
+        "total": len(QUIZ),
+        "percent": round(100 * score / len(QUIZ)),
+        "feedback": [{"correct": a == q["answer"], "why": q["why"]} for a, q in zip(answers, QUIZ)],
+    })
+
+
+@app.get("/api/dashboard")
+def dashboard_api():
+    return jsonify(dashboard())
+
+
+@app.post("/api/dashboard/reset")
+def dashboard_reset():
+    clear_history()
+    return jsonify({"cleared": True, "dashboard": dashboard()})
+
+
+LESSON_IDS = {"phishing", "digital-arrest", "fake-kyc", "links", "credentials", "mobile-apps"}
+
+
+@app.post("/api/learning/progress")
+def learning_progress():
+    data, failure = json_body()
+    if failure:
+        return failure
+    lesson = data.get("lesson")
+    if lesson not in LESSON_IDS:
+        return error("Choose a supported learning lesson.")
+    with connection() as db:
+        db.execute("INSERT OR IGNORE INTO learning_progress(lesson) VALUES(?)", (lesson,))
+    return jsonify({"saved": True, "lesson": lesson})
+
+
+def _chat_rate_check():
+    limit = int(app.config.get("CHAT_RATE_LIMIT_PER_MINUTE", 20))
+    allowed, retry_after = rate_limiter.allow(request.remote_addr or "unknown", limit=limit)
+    if not allowed:
+        response = jsonify({"success": False, "error": "Chat request limit reached. Please wait a minute and try again.", "code": "rate_limited"})
+        response.status_code = 429
+        response.headers["Retry-After"] = str(retry_after)
+        return response
+    return None
+
+
+def _chat_context(value):
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ValueError("Context must be an object.")
+    allowed = {"kind", "score", "category", "language", "risk", "indicators", "reasons", "actions", "permissions"}
+    clean = {}
+    for key, item in value.items():
+        if key not in allowed:
+            continue
+        if key in {"score", "risk"}:
+            if isinstance(item, (int, float)) and not isinstance(item, bool):
+                clean[key] = max(0, min(100, item))
+        elif isinstance(item, str):
+            clean[key] = item[:300]
+        elif isinstance(item, list):
+            clean[key] = [str(entry)[:300] for entry in item[:8] if isinstance(entry, (str, int, float))]
+    if len(json.dumps(clean, ensure_ascii=False)) > 3500:
+        raise ValueError("Context exceeds the 3,500-character limit.")
+    return clean
+
+
+def _valid_uuid(value, field):
+    try:
+        return str(uuid.UUID(str(value)))
+    except (ValueError, TypeError, AttributeError):
+        raise ValueError(f"{field} must be a valid UUID.")
+
+
+@app.post("/api/chat")
+def chat_api():
+    limited = _chat_rate_check()
+    if limited:
+        return limited
+    data, failure = json_body()
+    if failure:
+        return failure
+    message = data.get("message")
+    if not isinstance(message, str) or not message.strip():
+        return jsonify({"success": False, "error": "Please enter a message before sending.", "code": "empty_message"}), 400
+    message = message.strip()
+    if len(message) > MAX_MESSAGE_CHARS:
+        return jsonify({"success": False, "error": f"Message must be {MAX_MESSAGE_CHARS} characters or fewer.", "code": "message_too_long"}), 413
+    language = data.get("language", "auto")
+    if not isinstance(language, str) or language not in {"auto", "en", "kn", "hi"}:
+        return jsonify({"success": False, "error": "Language must be auto, en, kn, or hi.", "code": "invalid_language"}), 400
+    try:
+        conversation_id = _valid_uuid(data.get("conversation_id") or uuid.uuid4(), "conversation_id")
+        request_id = _valid_uuid(data.get("request_id") or uuid.uuid4(), "request_id")
+        context = _chat_context(data.get("context"))
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc), "code": "invalid_request"}), 400
+    cached = conversations.cached(conversation_id, request_id)
+    if cached:
+        return jsonify(cached)
+    history, prior_language = conversations.get(conversation_id)
+    try:
+        result = chatbot_reply(message, language, history, context=context, prior_language=prior_language)
+    except ChatError as exc:
+        return jsonify({"success": False, "error": exc.message, "code": exc.code, "conversation_id": conversation_id}), exc.status
+    response = {
+        "success": True,
+        "response": result["response"],
+        "language": result["language"],
+        "conversation_id": conversation_id,
+        "request_id": request_id,
+        "source": result["source"],
+        "model": result.get("model"),
+    }
+    if result.get("notice"):
+        response["notice"] = result["notice"]
+    next_history = history + [{"role": "user", "content": message}, {"role": "assistant", "content": result["response"]}]
+    conversations.save(conversation_id, next_history, result["language"], request_id, response)
+    return jsonify(response)
+
+
+@app.post("/api/chat/reset")
+def chat_reset_api():
+    limited = _chat_rate_check()
+    if limited:
+        return limited
+    data, failure = json_body()
+    if failure:
+        return failure
+    try:
+        conversation_id = _valid_uuid(data.get("conversation_id"), "conversation_id")
+    except ValueError as exc:
+        return jsonify({"success": False, "error": str(exc), "code": "invalid_request"}), 400
+    conversations.reset(conversation_id)
+    return jsonify({"success": True, "conversation_id": conversation_id, "cleared": True})
+
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=5000, debug=False, use_reloader=False)

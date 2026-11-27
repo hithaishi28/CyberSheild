@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080d1b">
+  <title>Scam Detector — CyberShield</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/chatbot.css">
+</head>
+<body data-page="detector">
+  <div class="site-atmosphere" aria-hidden="true"></div>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brandmark">◈</span> Cyber<span>Shield</span></a>
+    <button class="menu" aria-label="Toggle navigation">☰</button>
+    <nav id="nav">
+      <a href="/">Home</a>
+      <a href="/detector" class="active">Scam Detector</a>
+      <a href="/simulator">Simulator</a>
+      <a href="/visualizer">Attack Chain</a>
+      <a href="/permissions">Permissions</a>
+      <a href="/learn">Learn &amp; Quiz</a>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/resources">Help &amp; About</a>
+    </nav>
+    <a class="top-action" href="/dashboard">View history <span>↗</span></a>
+  </header>
+
+  <main class="page-main wrap">
+    <section class="page-banner">
+      <div class="page-banner-copy">
+        <div class="breadcrumb"><a href="/">Home</a> <span>/</span> Scam Detector</div>
+        <div class="eyebrow">PAUSE · CHECK · VERIFY</div>
+        <h1>Multilingual Scam &amp; Screenshot Detector</h1>
+        <p>Inspect suspicious SMS, WhatsApp messages, emails, or screenshots locally. We highlight triggered phrases, extract URLs safely, and explain why patterns were flagged.</p>
+        <div class="capability-row" id="detectorCapabilities">
+          <span class="cap-badge good">● Rule Engine Active</span>
+          <span class="cap-badge" id="ocrCapBadge">Checking OCR status…</span>
+        </div>
+      </div>
+      <div class="page-banner-visual">
+        <img src="/assets/images/feature-detector.jpg" alt="CyberShield message and screenshot inspection shield">
+      </div>
+    </section>
+
+    <section class="detector-grid">
+      <article class="panel">
+        <div class="tabs">
+          <button class="tab active" data-tab="text">Message text</button>
+          <button class="tab" data-tab="image">Screenshot OCR</button>
+        </div>
+
+        <div id="textTool" class="tool-pane">
+          <div class="field-row">
+            <div>
+              <label for="language">Message language</label>
+              <select id="language">
+                <option value="auto">Auto detect (EN / HI / KN)</option>
+                <option value="en">English</option>
+                <option value="hi">Hindi (हिन्दी)</option>
+                <option value="kn">Kannada (ಕನ್ನಡ)</option>
+              </select>
+            </div>
+            <div class="char-counter-wrap">
+              <label>Input length</label>
+              <span class="mono-pill" id="messageChars">0 / 10,000</span>
+            </div>
+          </div>
+
+          <label for="message">Paste suspicious message</label>
+          <textarea id="message" rows="6" placeholder="Paste the SMS, WhatsApp text, or email content here…"></textarea>
+
+          <div class="examples">
+            <span>Try an example:</span>
+            <button type="button" data-lang="en" data-example="Your bank account will be blocked today. Complete KYC now at https://example.invalid and share your OTP.">Bank KYC (EN)</button>
+            <button type="button" data-lang="en" data-example="This is CBI Cyber Cell. A parcel in your name has illegal items. Stay on video call, do not tell anyone, and transfer Rs 25,000 immediately to avoid arrest.">Digital Arrest (EN)</button>
+            <button type="button" data-lang="en" data-example="Congratulations! Scan this QR code and enter your UPI PIN to receive your Rs 4,999 cashback reward.">UPI QR Trap (EN)</button>
+            <button type="button" data-lang="hi" data-example="आज ही KYC करें नहीं तो आपका खाता बंद हो जाएगा। अपना OTP साझा करें।">हिन्दी KYC</button>
+            <button type="button" data-lang="kn" data-example="ಇಂದೇ KYC ಮಾಡಿ ಇಲ್ಲದಿದ್ದರೆ ನಿಮ್ಮ ಖಾತೆ ನಿರ್ಬಂಧಿಸಲಾಗುತ್ತದೆ. OTP ಹಂಚಿಕೊಳ್ಳಿ.">ಕನ್ನಡ KYC</button>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn primary" id="analyzeText" style="flex:1">Analyze message <span>→</span></button>
+            <button class="btn ghost" id="clearTextInput" type="button">Clear</button>
+          </div>
+        </div>
+
+        <div id="imageTool" class="tool-pane hidden">
+          <label class="dropzone" for="image" id="dropzone">
+            <span class="upload-icon">⇧</span>
+            <b>Choose or drop a screenshot</b>
+            <small>PNG, JPG, JPEG, WEBP, BMP · up to 8 MB</small>
+            <input id="image" type="file" accept="image/png,image/jpeg,image/webp,image/bmp">
+          </label>
+          <img id="preview" class="preview hidden" alt="Screenshot preview">
+          <button class="btn primary full" id="analyzeImage" disabled>Analyze screenshot <span>→</span></button>
+          <p class="fine">OCR extracts text locally via OpenCV + Tesseract (English, Hindi, Kannada). Uploaded files are deleted right after processing.</p>
+        </div>
+
+        <div id="analysis" class="result hidden" aria-live="polite"></div>
+      </article>
+
+      <aside class="side-stack">
+        <div class="side-note">
+          <span class="side-icon">✳</span>
+          <h3>A helpful pause, not a verdict.</h3>
+          <p>Our local detector inspects 8 common scam signal groups—credential requests, urgency threats, payment pressure, suspicious URLs, fake KYC, remote-access apps, impersonation/secrecy, and reward/job lures.</p>
+          <div class="rule"></div>
+          <p>Unfamiliar wording is not proof of fraud, and a low score never guarantees safety. Always verify using an official app or phone number you look up independently.</p>
+        </div>
+
+        <div class="panel signal-legend">
+          <h4>What the score bands mean</h4>
+          <div class="legend-item"><span class="dot green"></span><b>0 – 29 (Low)</b><small>Few or no common scam cues found</small></div>
+          <div class="legend-item"><span class="dot amber"></span><b>30 – 54 (Medium)</b><small>Caution advised — verify independently</small></div>
+          <div class="legend-item"><span class="dot red"></span><b>55 – 79 (High)</b><small>Multiple pressure or link signals</small></div>
+          <div class="legend-item"><span class="dot red"></span><b>80 – 100 (Critical)</b><small>Strong overlapping fraud patterns</small></div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-row">
+      <a class="brand" href="/"><span class="brandmark">◈</span> Cyber<span>Shield</span></a>
+      <span>Built for safer digital habits. Educational awareness aid, not a guarantee.</span>
+      <div>
+        <a href="/">Home</a>
+        <a href="/simulator">Simulator</a>
+        <a href="/visualizer">Visualizer</a>
+        <a href="/permissions">Permissions</a>
+        <a href="/learn">Learn</a>
+        <a href="/dashboard">Dashboard</a>
+        <a href="/resources">Help &amp; About</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="chatbot" class="chatbot">
+    <button id="chatToggle" class="chat-toggle" aria-label="Open CyberShield AI assistant" aria-expanded="false">
+      <span class="chat-toggle-icon">✳</span>
+      <span class="chat-toggle-label">Ask CyberShield AI</span>
+      <span class="chat-unread" aria-hidden="true"></span>
+    </button>
+    <section id="chatPanel" class="chat-panel" aria-label="CyberShield AI Assistant" hidden>
+      <header class="chat-header">
+        <span class="chat-avatar">◈</span>
+        <div class="chat-heading"><strong>CyberShield AI</strong><small><i></i> Cyber Safety Assistant</small></div>
+        <button id="chatNew" class="chat-head-btn" title="Start a new conversation" aria-label="Start a new conversation">↻</button>
+        <button id="chatClose" class="chat-head-btn" title="Minimize assistant" aria-label="Minimize assistant">×</button>
+      </header>
+      <div id="chatMessages" class="chat-messages" role="log" aria-live="polite" aria-relevant="additions text">
+        <div class="chat-welcome">
+          <p>Hello! I'm CyberShield AI, your personal Cyber Safety Assistant.</p>
+          <p>Analyze a message or screenshot here, then ask me to explain any indicator or safe next step.</p>
+          <div class="chat-prompts">
+            <button type="button" data-prompt="How can I identify a phishing message?">How can I identify a phishing message?</button>
+            <button type="button" data-prompt="Is it safe to share my OTP?">Is it safe to share my OTP?</button>
+            <button type="button" data-prompt="How does CyberShield detect scams?">How does CyberShield detect scams?</button>
+          </div>
+        </div>
+      </div>
+      <div class="chat-privacy">Never enter OTPs, passwords, PINs, or bank credentials. When configured, messages are sent to Groq AI.</div>
+      <form id="chatForm" class="chat-form">
+        <div class="chat-form-top">
+          <label for="chatLanguage">Reply language</label>
+          <select id="chatLanguage">
+            <option value="auto">Auto Detect</option>
+            <option value="en">English</option>
+            <option value="kn">ಕನ್ನಡ</option>
+            <option value="hi">हिंदी</option>
+          </select>
+        </div>
+        <div class="chat-compose">
+          <textarea id="chatInput" maxlength="4000" rows="2" placeholder="Ask about this message or cybersecurity…" aria-label="Your message"></textarea>
+          <button id="chatSend" class="chat-send" type="submit" aria-label="Send message">➤</button>
+        </div>
+        <div class="chat-form-foot"><span>Enter to send · Shift+Enter for a new line</span><span id="chatCount">0 / 4000</span></div>
+      </form>
+    </section>
+  </div>
+  <div id="toast" role="status" class="toast"></div>
+  <script src="/script.js" defer></script>
+  <script src="/chatbot.js" defer></script>
+</body>
+</html>

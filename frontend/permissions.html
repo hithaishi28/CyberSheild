@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080d1b">
+  <title>Permission Mapper — CyberShield</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/chatbot.css">
+</head>
+<body data-page="permissions">
+  <div class="site-atmosphere" aria-hidden="true"></div>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brandmark">◈</span> Cyber<span>Shield</span></a>
+    <button class="menu" aria-label="Toggle navigation">☰</button>
+    <nav id="nav">
+      <a href="/">Home</a>
+      <a href="/detector">Scam Detector</a>
+      <a href="/simulator">Simulator</a>
+      <a href="/visualizer">Attack Chain</a>
+      <a href="/permissions" class="active">Permissions</a>
+      <a href="/learn">Learn &amp; Quiz</a>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/resources">Help &amp; About</a>
+    </nav>
+    <a class="top-action" href="/learn">Learn &amp; Quiz <span>↗</span></a>
+  </header>
+
+  <main class="page-main wrap">
+    <section class="page-banner">
+      <div class="page-banner-copy">
+        <div class="breadcrumb"><a href="/">Home</a> <span>/</span> Permission Mapper</div>
+        <div class="eyebrow">YOUR PHONE, YOUR CHOICE</div>
+        <h1>Permission Consequence Mapper</h1>
+        <p>Select mobile app permissions—or test realistic app presets—to understand what access they grant, legitimate uses, misuse risks, and dangerous permission combinations.</p>
+      </div>
+      <div class="page-banner-visual">
+        <img src="/assets/images/threat-malware.jpg" alt="Smartphone surrounded by glowing app permission icons">
+      </div>
+    </section>
+
+    <section class="preset-bar panel">
+      <div class="preset-copy">
+        <b>Quick app presets</b>
+        <small>Test how typical vs over-privileged apps look:</small>
+      </div>
+      <div class="preset-buttons">
+        <button type="button" class="pill-tab" data-preset="camera">Flashlight App (Suspicious)</button>
+        <button type="button" class="pill-tab" data-preset="delivery">Delivery App</button>
+        <button type="button" class="pill-tab" data-preset="loan">Unknown APK / Loan App</button>
+        <button type="button" class="pill-tab" data-preset="video">Video Call App</button>
+      </div>
+    </section>
+
+    <section class="permission-layout">
+      <div>
+        <div id="permissionCards" class="permission-grid"></div>
+        <div class="btn-row">
+          <button class="btn primary" id="analyzePermissions">Analyze selected permissions →</button>
+          <button class="btn ghost small" id="resetPermissions" type="button">Clear selection</button>
+        </div>
+        <div class="checklist">
+          <h3>Rule of thumb: does the permission match the feature?</h3>
+          <p>A flashlight app only needs flashlight/camera hardware—access to Contacts, SMS, Accessibility, or precise background Location is a major red flag.</p>
+        </div>
+      </div>
+
+      <div class="panel" id="permissionResult">
+        <div class="empty-state">Select one or more permissions (or click a preset above) to see individual explanations, combination warnings, and the combined awareness indicator.</div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-row">
+      <a class="brand" href="/"><span class="brandmark">◈</span> Cyber<span>Shield</span></a>
+      <span>Built for safer digital habits. Educational awareness aid, not a guarantee.</span>
+      <div>
+        <a href="/">Home</a>
+        <a href="/detector">Detector</a>
+        <a href="/simulator">Simulator</a>
+        <a href="/visualizer">Visualizer</a>
+        <a href="/learn">Learn</a>
+        <a href="/dashboard">Dashboard</a>
+        <a href="/resources">Help &amp; About</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="chatbot" class="chatbot">
+    <button id="chatToggle" class="chat-toggle" aria-label="Open CyberShield AI assistant" aria-expanded="false">
+      <span class="chat-toggle-icon">✳</span>
+      <span class="chat-toggle-label">Ask CyberShield AI</span>
+      <span class="chat-unread" aria-hidden="true"></span>
+    </button>
+    <section id="chatPanel" class="chat-panel" aria-label="CyberShield AI Assistant" hidden>
+      <header class="chat-header">
+        <span class="chat-avatar">◈</span>
+        <div class="chat-heading"><strong>CyberShield AI</strong><small><i></i> Cyber Safety Assistant</small></div>
+        <button id="chatNew" class="chat-head-btn" title="Start a new conversation" aria-label="Start a new conversation">↻</button>
+        <button id="chatClose" class="chat-head-btn" title="Minimize assistant" aria-label="Minimize assistant">×</button>
+      </header>
+      <div id="chatMessages" class="chat-messages" role="log" aria-live="polite" aria-relevant="additions text">
+        <div class="chat-welcome">
+          <p>Hello! Audit an app's permissions here, then ask me why a permission like Accessibility or SMS matters.</p>
+          <div class="chat-prompts">
+            <button type="button" data-prompt="How do I identify a malicious application?">How do I identify a malicious app?</button>
+            <button type="button" data-prompt="Why is Accessibility permission dangerous for a banking phone?">Why is Accessibility permission risky?</button>
+          </div>
+        </div>
+      </div>
+      <div class="chat-privacy">Never enter OTPs, passwords, PINs, or bank credentials. When configured, messages are sent to Groq AI.</div>
+      <form id="chatForm" class="chat-form">
+        <div class="chat-form-top">
+          <label for="chatLanguage">Reply language</label>
+          <select id="chatLanguage">
+            <option value="auto">Auto Detect</option>
+            <option value="en">English</option>
+            <option value="kn">ಕನ್ನಡ</option>
+            <option value="hi">हिंदी</option>
+          </select>
+        </div>
+        <div class="chat-compose">
+          <textarea id="chatInput" maxlength="4000" rows="2" placeholder="Ask about app permissions…" aria-label="Your message"></textarea>
+          <button id="chatSend" class="chat-send" type="submit" aria-label="Send message">➤</button>
+        </div>
+        <div class="chat-form-foot"><span>Enter to send · Shift+Enter for a new line</span><span id="chatCount">0 / 4000</span></div>
+      </form>
+    </section>
+  </div>
+  <div id="toast" role="status" class="toast"></div>
+  <script src="/script.js" defer></script>
+  <script src="/chatbot.js" defer></script>
+</body>
+</html>

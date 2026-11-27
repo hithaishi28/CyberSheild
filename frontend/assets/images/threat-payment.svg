@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="48%" r="65%">
+      <stop offset="0%" stop-color="#132b4a"/>
+      <stop offset="65%" stop-color="#0b1326"/>
+      <stop offset="100%" stop-color="#080d1b"/>
+    </radialGradient>
+    <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#50e1e5"/>
+      <stop offset="100%" stop-color="#659bff"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="11" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="640" height="420" fill="url(#bg)"/>
+  <circle cx="320" cy="210" r="158" stroke="#50e1e5" stroke-opacity="0.14" stroke-dasharray="8 8" stroke-width="2"/>
+  <circle cx="320" cy="210" r="118" stroke="#659bff" stroke-opacity="0.2" stroke-width="1.5"/>
+  <!-- QR Panel -->
+  <g transform="translate(135 100)">
+    <rect width="205" height="220" rx="20" fill="#101b33" stroke="#50e1e5" stroke-opacity="0.4" stroke-width="2"/>
+    <g transform="translate(34 36)" stroke="#50e1e5" stroke-width="4" opacity="0.85">
+      <rect x="0" y="0" width="42" height="42" rx="6" fill="#50e1e5" fill-opacity="0.12"/>
+      <rect x="12" y="12" width="18" height="18" rx="3" fill="#50e1e5"/>
+      <rect x="95" y="0" width="42" height="42" rx="6" fill="#50e1e5" fill-opacity="0.12"/>
+      <rect x="107" y="12" width="18" height="18" rx="3" fill="#50e1e5"/>
+      <rect x="0" y="95" width="42" height="42" rx="6" fill="#50e1e5" fill-opacity="0.12"/>
+      <rect x="12" y="107" width="18" height="18" rx="3" fill="#50e1e5"/>
+      <rect x="56" y="14" width="22" height="22" rx="4" fill="#659bff" stroke="none"/>
+      <rect x="56" y="56" width="24" height="24" rx="4" fill="#a78bfa" stroke="none"/>
+      <rect x="96" y="60" width="38" height="16" rx="4" fill="#50e1e5" stroke="none" opacity="0.7"/>
+      <rect x="62" y="102" width="32" height="32" rx="4" fill="#ffd071" stroke="none" opacity="0.8"/>
+      <rect x="106" y="98" width="28" height="36" rx="4" fill="#659bff" stroke="none" opacity="0.6"/>
+    </g>
+    <line x1="20" y1="108" x2="185" y2="108" stroke="#50e1e5" stroke-width="3" opacity="0.85"/>
+  </g>
+  <!-- Lock Shield -->
+  <g transform="translate(330 105)" filter="url(#glow)">
+    <path d="M90 12 L168 42 V110 C168 164 130 202 90 222 C50 202 12 164 12 110 V42 Z" fill="#0f2540" fill-opacity="0.94" stroke="url(#cyan)" stroke-width="3.5"/>
+    <path d="M68 102 V84 C68 71 78 62 90 62 C102 62 112 71 112 84 V102" stroke="#50e1e5" stroke-width="6" stroke-linecap="round"/>
+    <rect x="58" y="100" width="64" height="52" rx="10" fill="url(#cyan)"/>
+    <circle cx="90" cy="122" r="7" fill="#081321"/>
+    <rect x="87" y="125" width="6" height="13" rx="3" fill="#081321"/>
+  </g>
+  <!-- Floating Alert Coin -->
+  <g transform="translate(462 72)">
+    <circle cx="34" cy="34" r="30" fill="#17243f" stroke="#ffd071" stroke-width="2.5"/>
+    <path d="M34 18 L48 44 H20 Z" stroke="#ffd071" stroke-width="2.5" fill="#ffd071" fill-opacity="0.16"/>
+  </g>
+</svg>

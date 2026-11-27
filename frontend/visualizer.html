@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080d1b">
+  <title>Attack Chain Visualizer — CyberShield</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/chatbot.css">
+</head>
+<body data-page="visualizer">
+  <div class="site-atmosphere" aria-hidden="true"></div>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brandmark">◈</span> Cyber<span>Shield</span></a>
+    <button class="menu" aria-label="Toggle navigation">☰</button>
+    <nav id="nav">
+      <a href="/">Home</a>
+      <a href="/detector">Scam Detector</a>
+      <a href="/simulator">Simulator</a>
+      <a href="/visualizer" class="active">Attack Chain</a>
+      <a href="/permissions">Permissions</a>
+      <a href="/learn">Learn &amp; Quiz</a>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/resources">Help &amp; About</a>
+    </nav>
+    <a class="top-action" href="/simulator">Try Simulator <span>↗</span></a>
+  </header>
+
+  <main class="page-main wrap">
+    <section class="page-banner">
+      <div class="page-banner-copy">
+        <div class="breadcrumb"><a href="/">Home</a> <span>/</span> Attack Chain Visualizer</div>
+        <div class="eyebrow">SEE THE PATTERN</div>
+        <h1>Interactive Attack Chain Visualizer</h1>
+        <p>Understand how social engineering unfolds across 6 distinct stages—and pinpoint the exact prevention checkpoint where you can interrupt the attack.</p>
+      </div>
+      <div class="page-banner-visual">
+        <img src="/assets/images/feature-visualizer.svg" alt="6-stage attack chain network diagram broken by a digital shield">
+      </div>
+    </section>
+
+    <section class="panel visualizer-panel">
+      <div class="chain-controls">
+        <div class="chain-type-pills" role="tablist" aria-label="Attack chain scenario">
+          <button type="button" class="pill-tab active" data-chain="phishing">Phishing Chain</button>
+          <button type="button" class="pill-tab" data-chain="kyc">Fake KYC Chain</button>
+          <button type="button" class="pill-tab" data-chain="arrest">Digital Arrest Chain</button>
+        </div>
+        <label class="sr-label">Scenario
+          <select id="chainType">
+            <option value="phishing">Phishing</option>
+            <option value="kyc">Fake KYC</option>
+            <option value="arrest">Digital arrest</option>
+          </select>
+        </label>
+        <div class="chain-nav">
+          <button class="btn ghost small" id="chainPrev">← Previous</button>
+          <span id="chainProgress">STAGE 1 / 6</span>
+          <button class="btn ghost small" id="chainNext">Next →</button>
+        </div>
+      </div>
+
+      <div id="chainNodes" class="chain-nodes"></div>
+      <div id="chainDetail" class="chain-detail"></div>
+
+      <div class="chain-foot">
+        <button class="text-button" id="chainReset">↺ Restart visualization</button>
+        <a class="inline-link" href="/simulator">Practice breaking this chain in the Simulator →</a>
+      </div>
+    </section>
+
+    <section class="visual-gallery-strip">
+      <div class="strip-card">
+        <img src="/assets/images/threat-phishing.jpg" alt="Phishing barrier visual" loading="lazy">
+        <div>
+          <b>Stage 1–3 Breakpoint</b>
+          <p>Never tap links in unexpected messages; open the official app directly.</p>
+        </div>
+      </div>
+      <div class="strip-card">
+        <img src="/assets/images/threat-kyc.svg" alt="Fake KYC protection visual" loading="lazy">
+        <div>
+          <b>Stage 4 Breakpoint</b>
+          <p>Keep OTPs, PINs, and passwords completely private on calls and forms.</p>
+        </div>
+      </div>
+      <div class="strip-card">
+        <img src="/assets/images/threat-arrest.jpg" alt="Digital arrest block visual" loading="lazy">
+        <div>
+          <b>Stage 5–6 Response</b>
+          <p>Disconnect, verify with family or official helplines, and call 1930 promptly.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap footer-row">
+      <a class="brand" href="/"><span class="brandmark">◈</span> Cyber<span>Shield</span></a>
+      <span>Built for safer digital habits. Educational awareness aid, not a guarantee.</span>
+      <div>
+        <a href="/">Home</a>
+        <a href="/detector">Detector</a>
+        <a href="/simulator">Simulator</a>
+        <a href="/permissions">Permissions</a>
+        <a href="/learn">Learn</a>
+        <a href="/dashboard">Dashboard</a>
+        <a href="/resources">Help &amp; About</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="chatbot" class="chatbot">
+    <button id="chatToggle" class="chat-toggle" aria-label="Open CyberShield AI assistant" aria-expanded="false">
+      <span class="chat-toggle-icon">✳</span>
+      <span class="chat-toggle-label">Ask CyberShield AI</span>
+      <span class="chat-unread" aria-hidden="true"></span>
+    </button>
+    <section id="chatPanel" class="chat-panel" aria-label="CyberShield AI Assistant" hidden>
+      <header class="chat-header">
+        <span class="chat-avatar">◈</span>
+        <div class="chat-heading"><strong>CyberShield AI</strong><small><i></i> Cyber Safety Assistant</small></div>
+        <button id="chatNew" class="chat-head-btn" title="Start a new conversation" aria-label="Start a new conversation">↻</button>
+        <button id="chatClose" class="chat-head-btn" title="Minimize assistant" aria-label="Minimize assistant">×</button>
+      </header>
+      <div id="chatMessages" class="chat-messages" role="log" aria-live="polite" aria-relevant="additions text">
+        <div class="chat-welcome">
+          <p>Hello! Ask me about any stage of phishing, fake KYC, or digital arrest chains.</p>
+          <div class="chat-prompts">
+            <button type="button" data-prompt="How can I identify a phishing message?">How can I identify a phishing message?</button>
+            <button type="button" data-prompt="What should I do if someone threatens me with digital arrest?">What should I do about a digital arrest threat?</button>
+          </div>
+        </div>
+      </div>
+      <div class="chat-privacy">Never enter OTPs, passwords, PINs, or bank credentials. When configured, messages are sent to Groq AI.</div>
+      <form id="chatForm" class="chat-form">
+        <div class="chat-form-top">
+          <label for="chatLanguage">Reply language</label>
+          <select id="chatLanguage">
+            <option value="auto">Auto Detect</option>
+            <option value="en">English</option>
+            <option value="kn">ಕನ್ನಡ</option>
+            <option value="hi">हिंदी</option>
+          </select>
+        </div>
+        <div class="chat-compose">
+          <textarea id="chatInput" maxlength="4000" rows="2" placeholder="Ask a cybersecurity question…" aria-label="Your message"></textarea>
+          <button id="chatSend" class="chat-send" type="submit" aria-label="Send message">➤</button>
+        </div>
+        <div class="chat-form-foot"><span>Enter to send · Shift+Enter for a new line</span><span id="chatCount">0 / 4000</span></div>
+      </form>
+    </section>
+  </div>
+  <div id="toast" role="status" class="toast"></div>
+  <script src="/script.js" defer></script>
+  <script src="/chatbot.js" defer></script>
+</body>
+</html>

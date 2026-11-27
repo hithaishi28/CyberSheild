@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="48%" r="68%">
+      <stop offset="0%" stop-color="#152c4e"/>
+      <stop offset="65%" stop-color="#0b1326"/>
+      <stop offset="100%" stop-color="#080d1b"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="640" height="420" fill="url(#bg)"/>
+  <!-- Dashboard container -->
+  <rect x="88" y="64" width="464" height="292" rx="22" fill="#0f1b33" stroke="#50e1e5" stroke-opacity="0.35" stroke-width="2"/>
+  <!-- Donut gauge -->
+  <g transform="translate(122 108)" filter="url(#glow)">
+    <circle cx="72" cy="72" r="56" stroke="#1e2d4b" stroke-width="18"/>
+    <circle cx="72" cy="72" r="56" stroke="#50e1e5" stroke-width="18" stroke-dasharray="225 352" stroke-linecap="round" transform="rotate(-90 72 72)"/>
+    <circle cx="72" cy="72" r="56" stroke="#a78bfa" stroke-width="18" stroke-dasharray="78 352" stroke-dashoffset="-235" stroke-linecap="round" transform="rotate(-90 72 72)"/>
+    <circle cx="72" cy="72" r="30" fill="#0d172b"/>
+  </g>
+  <!-- Bar chart -->
+  <g transform="translate(305 112)">
+    <rect x="0" y="96" width="28" height="72" rx="6" fill="#659bff" fill-opacity="0.65"/>
+    <rect x="44" y="54" width="28" height="114" rx="6" fill="#50e1e5" fill-opacity="0.85"/>
+    <rect x="88" y="76" width="28" height="92" rx="6" fill="#a78bfa" fill-opacity="0.75"/>
+    <rect x="132" y="28" width="28" height="140" rx="6" fill="#63e6a5" fill-opacity="0.85"/>
+    <rect x="176" y="64" width="28" height="104" rx="6" fill="#ffd071" fill-opacity="0.8"/>
+    <line x1="-10" y1="172" x2="216" y2="172" stroke="#50e1e5" stroke-opacity="0.25" stroke-width="2"/>
+  </g>
+  <!-- Bottom status pills -->
+  <rect x="122" y="294" width="128" height="32" rx="8" fill="#132842" stroke="#50e1e5" stroke-opacity="0.4"/>
+  <rect x="266" y="294" width="128" height="32" rx="8" fill="#15243e" stroke="#63e6a5" stroke-opacity="0.4"/>
+  <rect x="410" y="294" width="110" height="32" rx="8" fill="#1b1c3a" stroke="#a78bfa" stroke-opacity="0.4"/>
+</svg>
