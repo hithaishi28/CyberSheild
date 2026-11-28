@@ -60,24 +60,26 @@ def extract_text(path):
         config += f' --tessdata-dir "{language_dir}"'
 
     try:
+        # Do not request a language pack that isn't present in the running
+        # container.  This is especially important on hosting platforms where
+        # only a subset of the optional Tesseract language packages may exist.
+        available_languages = set(pytesseract.get_languages(config=config))
+        languages = [lang for lang in ("eng", "hin", "kan") if lang in available_languages]
+        if "eng" not in languages:
+            raise RuntimeError(
+                "Tesseract is installed, but its English language data is unavailable. "
+                "Install the tesseract-ocr-eng package and restart the server."
+            )
         return pytesseract.image_to_string(
-            pil_image, config=config, lang="eng+hin+kan", timeout=35
+            pil_image, config=config, lang="+".join(languages), timeout=35
         ).strip()
     except pytesseract.TesseractNotFoundError as exc:
         raise RuntimeError(
             "Tesseract OCR is not installed or not on PATH. Install it and the eng, hin and kan language packs, then restart the server."
         ) from exc
-    except Exception:
-        # Fall back to English-only if additional language packs are not installed.
-        try:
-            return pytesseract.image_to_string(
-                pil_image, config="--psm 6", lang="eng", timeout=12
-            ).strip()
-        except pytesseract.TesseractNotFoundError as exc:
-            raise RuntimeError(
-                "Tesseract OCR is not installed or not on PATH. Install it and the eng, hin and kan language packs, then restart the server."
-            ) from exc
-        except Exception as exc:
-            raise RuntimeError(
-                "OCR could not run. Check that Tesseract and its eng, hin and kan language packs are installed."
-            ) from exc
+    except RuntimeError:
+        raise
+    except Exception as exc:
+        raise RuntimeError(
+            "OCR could not finish for this image. Try a clearer screenshot with larger text, then retry."
+        ) from exc
