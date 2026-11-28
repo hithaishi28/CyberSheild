@@ -73,17 +73,10 @@ def extract_text(path):
                 "Tesseract is installed, but its English language data is unavailable. "
                 "Install the tesseract-ocr-eng package and restart the server."
             )
-        # Start with a compact English pass.  It is much faster on a free
-        # hosting CPU and reliably captures Latin-script URLs, OTPs, bank
-        # names and KYC terms.  Only use the heavier multilingual engine when
-        # that first pass finds virtually no text.
-        fast_text = pytesseract.image_to_string(
-            pil_image, config=f"{config} --oem 1", lang="eng", timeout=18
-        ).strip()
-        if len(fast_text) >= 4 or languages == ["eng"]:
-            return fast_text
+        if len(languages) != 3:
+            raise ValueError("Screenshot OCR requires English, Hindi and Kannada language packs. Install all three before scanning.")
         return pytesseract.image_to_string(
-            pil_image, config=f"{config} --oem 1", lang="+".join(languages), timeout=28
+            pil_image, config=f"{config} --oem 1", lang="+".join(languages), timeout=40
         ).strip()
     except pytesseract.TesseractNotFoundError as exc:
         raise RuntimeError(
