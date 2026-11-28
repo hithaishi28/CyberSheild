@@ -47,7 +47,10 @@ def extract_text(path):
     # high-resolution screenshot adds little accuracy but can make the three
     # language OCR pass exceed the browser request timeout.
     longest_side = max(h, w)
-    scale = 1.35 if longest_side < 1400 else min(1.0, 1800 / longest_side)
+    # Screenshot text is already rasterised.  Avoid enlarging it, and limit
+    # very large uploads before invoking the comparatively expensive
+    # multilingual OCR engine.
+    scale = min(1.0, 1400 / longest_side)
     if scale != 1.0:
         gray = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
     gray = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1]
@@ -66,7 +69,7 @@ def extract_text(path):
         available_languages = set(pytesseract.get_languages(config=config))
         languages = [lang for lang in ("eng", "hin", "kan") if lang in available_languages]
         if "eng" not in languages:
-            raise RuntimeError(
+            raise ValueError(
                 "Tesseract is installed, but its English language data is unavailable. "
                 "Install the tesseract-ocr-eng package and restart the server."
             )
@@ -77,8 +80,24 @@ def extract_text(path):
         raise RuntimeError(
             "Tesseract OCR is not installed or not on PATH. Install it and the eng, hin and kan language packs, then restart the server."
         ) from exc
-    except RuntimeError:
+    except ValueError:
         raise
+    except RuntimeError as exc:
+        # Multilingual OCR can be slow on a cold/free service.  A short
+        # English-only fallback still extracts URLs, bank names, OTPs and
+        # other key scam cues instead of failing the whole scan.
+        if "timeout" in str(exc).lower():
+            try:
+                return pytesseract.image_to_string(
+                    pil_image, config=config, lang="eng", timeout=12
+                ).strip()
+            except Exception as fallback_exc:
+                raise RuntimeError(
+                    "OCR took too long for this image. Crop the message area or upload a clearer screenshot and retry."
+                ) from fallback_exc
+        raise RuntimeError(
+            "OCR could not finish for this image. Try a clearer screenshot with larger text, then retry."
+        ) from exc
     except Exception as exc:
         raise RuntimeError(
             "OCR could not finish for this image. Try a clearer screenshot with larger text, then retry."
