@@ -56,7 +56,8 @@ def test_screenshot_input_validation_and_ocr_dependency_message(client):
     ImageDraw.Draw(image).text((20, 50), "Your bank account will be blocked. Share OTP now.", fill="black")
     content = io.BytesIO(); image.save(content, format="PNG"); content.seek(0)
     response = client.post("/api/analyze/screenshot", data={"image": (content, "message.png")})
-    if shutil.which("tesseract"):
+    from backend.ocr import tesseract_executable
+    if tesseract_executable():
         assert response.status_code in (200, 503)  # 503 is a clear missing language-pack/setup diagnostic.
         if response.status_code == 200:
             assert "blocked" in response.get_json()["text"].lower()
@@ -68,6 +69,31 @@ def test_screenshot_input_validation_and_ocr_dependency_message(client):
     oversized = client.post("/api/analyze/screenshot", data={"image": (io.BytesIO(b"x" * (8 * 1024 * 1024 + 10)), "big.png")})
     assert oversized.status_code == 413
     assert "8 MB" in oversized.get_json()["error"]
+
+
+def test_screenshot_success_saves_real_extracted_text(client, monkeypatch):
+    from backend import app as app_module
+    monkeypatch.setattr(app_module, "extract_text", lambda path: "Your bank account will be blocked. Share OTP immediately.")
+    image = io.BytesIO()
+    Image.new("RGB", (100, 100), "white").save(image, format="PNG")
+    image.seek(0)
+    result = client.post("/api/analyze/screenshot", data={"image": (image, "message.png")})
+    assert result.status_code == 200
+    assert "OTP" in result.get_json()["text"]
+    dashboard = client.get("/api/dashboard").get_json()
+    assert dashboard["screenshots"] == 1
+    assert dashboard["history"][0]["kind"] == "screenshot"
+
+
+def test_vision_service_missing_reports_error_and_removes_upload(client, monkeypatch):
+    from backend import vision
+    def missing(*args, **kwargs):
+        raise FileNotFoundError("missing executable")
+    monkeypatch.setattr(vision.subprocess, "run", missing)
+    response = client.post("/api/analyze/vision", data={"image": (io.BytesIO(b"example"), "sample.png")})
+    assert response.status_code == 503
+    assert "not configured" in response.get_json()["error"]
+    assert not list((Path(__file__).resolve().parents[2] / "uploads").glob("vision_*"))
 
 
 def test_simulator_scenarios_progress_and_persistence(client):
@@ -123,7 +149,7 @@ def test_quiz_validation_scoring_and_dashboard_history(client):
     assert dash["lessons_completed"] == 1 and dash["lessons_total"] == 6
     assert any(activity["kind"] == "lesson" for activity in dash["activities"])
     # Reinitializing connections and reading again verifies committed SQLite state.
-    from database import init_db, dashboard
+    from backend.database import init_db, dashboard
     init_db()
     assert dashboard()["messages"] == 1
     assert client.get("/api/dashboard").get_json()["messages"] == 1

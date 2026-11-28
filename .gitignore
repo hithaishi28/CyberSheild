@@ -3,6 +3,7 @@ backend/__pycache__/
 backend/.pytest_cache/
 backend/*.sqlite3
 backend/*.sqlite3-*
+backend/tessdata/
 uploads/*
 !uploads/.gitkeep
 .env

@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-import chatbot
+from backend import chatbot
 
 
 def test_missing_key_uses_labeled_multilingual_local_fallback(client, monkeypatch):
@@ -37,7 +37,7 @@ def test_unconfigured_ai_for_unknown_question_is_honest(client, monkeypatch):
 def test_empty_long_invalid_payload_and_context_validation(client, monkeypatch):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     assert client.post("/api/chat", json={"message":"  "}).status_code == 400
-    assert client.post("/api/chat", json={"message":"x"*4001}).status_code == 413
+    assert client.post("/api/chat", json={"message":"x"*(chatbot.MAX_MESSAGE_CHARS+1)}).status_code == 413
     assert client.post("/api/chat", json={"message":"hello", "language":[]}).status_code == 400
     assert client.post("/api/chat", json={"message":"OTP?", "context":[]}).status_code == 400
     assert client.post("/api/chat", data="{bad", content_type="application/json").status_code == 400
@@ -88,6 +88,31 @@ def test_groq_model_errors_are_reported_and_fallback_is_labeled(client, monkeypa
     assert unsupported.status_code == 502
     assert "HTTP 404" in unsupported.get_json()["error"]
     assert "fake-secret-for-test" not in str(unsupported.get_json())
+
+
+def test_chat_discloses_truncated_model_response(client, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    fake = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **kwargs:
+        SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="Partial answer"), finish_reason="length")]))))
+    monkeypatch.setattr(chatbot, "_groq_client", lambda key: fake)
+    response = client.post("/api/chat", json={"message": "Explain phishing"})
+    assert response.status_code == 200
+    assert "continuation limit" in response.get_json()["notice"]
+
+
+def test_chat_automatically_continues_truncated_reply(client, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    calls = []
+    def create(**kwargs):
+        calls.append(kwargs)
+        first = len(calls) == 1
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="Part one" if first else "Part two."), finish_reason="length" if first else "stop")])
+    monkeypatch.setattr(chatbot, "_groq_client", lambda key: SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create))))
+    response = client.post("/api/chat", json={"message": "Explain phishing"})
+    assert response.status_code == 200
+    assert response.get_json()["response"] == "Part one\n\nPart two."
+    assert len(calls) == 2 and calls[1]["messages"][-1]["role"] == "user"
+    assert "notice" not in response.get_json()
 
 
 def test_chat_history_reset_rate_limit_and_frontend_assets(client, monkeypatch):

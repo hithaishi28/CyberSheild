@@ -6,15 +6,15 @@ from pathlib import Path
 import sys
 
 BACKEND = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(BACKEND))
+sys.path.insert(0, str(BACKEND.parent))
 _TEST_DATA = Path(tempfile.mkdtemp(prefix="cybershield-tests-"))
 os.environ["CYBERSHIELD_DB_PATH"] = str(_TEST_DATA / "test.sqlite3")
 atexit.register(shutil.rmtree, _TEST_DATA, ignore_errors=True)
 
 import pytest
-import database
-from app import app
-from chatbot import conversations, rate_limiter
+from backend import database
+from backend.app import app
+from backend.chatbot import conversations, rate_limiter
 
 @pytest.fixture
 def client():

@@ -49,8 +49,14 @@ def extract_text(path):
     gray = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1]
     pil_image = Image.fromarray(gray)
 
+    # A project-local language bundle avoids changing the machine-wide Tesseract install.
+    language_dir = Path(__file__).resolve().parent / "tessdata"
+    config = "--psm 6"
+    if all((language_dir / f"{lang}.traineddata").is_file() for lang in ("eng", "hin", "kan")):
+        config += f' --tessdata-dir "{language_dir}"'
+
     try:
-        return pytesseract.image_to_string(pil_image, config="--psm 6", lang="eng+hin+kan").strip()
+        return pytesseract.image_to_string(pil_image, config=config, lang="eng+hin+kan").strip()
     except pytesseract.TesseractNotFoundError as exc:
         raise RuntimeError(
             "Tesseract OCR is not installed or not on PATH. Install it and the eng, hin and kan language packs, then restart the server."

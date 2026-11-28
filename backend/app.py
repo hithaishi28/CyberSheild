@@ -2,16 +2,23 @@ from pathlib import Path
 import importlib.util
 import json
 import os
+import sys
 import uuid
 from flask import Flask, jsonify, request, send_from_directory
 from werkzeug.exceptions import BadRequest, HTTPException, UnsupportedMediaType
 from werkzeug.utils import secure_filename
+
+# Allow both `python app.py` / `flask --app app` from backend and package imports.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    __package__ = "backend"
 
 from .chatbot import ChatError, MAX_MESSAGE_CHARS, conversations, rate_limiter, reply as chatbot_reply
 from .database import clear_history, connection, dashboard, init_db, save_analysis
 from .detector import assess
 from .multilingual import identify
 from .ocr import extract_text, tesseract_executable
+from .vision import analyse_image_with_gemini  # new import for AI vision
 from .permission_mapper import PERMISSIONS, analyze as analyze_permissions
 from .simulator import SCENARIOS
 
@@ -127,7 +134,7 @@ def message_analysis():
     if not isinstance(text, str) or len(text) > 10000:
         return error("Message must be text no longer than 10,000 characters.")
     language_choice = data.get("language", "auto")
-    if language_choice not in {"auto", "en", "hi", "kn"}:
+    if not isinstance(language_choice, str) or language_choice not in {"auto", "en", "hi", "kn"}:
         return error("Language must be auto, en, hi, or kn.")
     try:
         result = assess(text)
@@ -141,6 +148,28 @@ def message_analysis():
     result["id"] = save_analysis("message", text, language, result["score"], result["category"])
     return jsonify(result)
 
+
+@app.post("/api/analyze/vision")
+def vision_analysis():
+    """Accept an image upload and run it through the Gemini vision model.
+    Returns the JSON that the Gemini CLI produces (description, objects, detected text, etc.)."""
+    f = request.files.get("image")
+    if not f or not f.filename:
+        return error("Choose an image file first.", 400)
+    if Path(f.filename).suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp", ".bmp"}:
+        return error("Supported formats: PNG, JPG, JPEG, WEBP, BMP.", 400)
+    tmp_path = UPLOADS / ("vision_" + uuid.uuid4().hex + "_" + secure_filename(f.filename))
+    try:
+        f.save(tmp_path)
+        result = analyse_image_with_gemini(tmp_path)
+        return jsonify(result)
+    except RuntimeError as e:
+        return error(str(e), 503)
+    finally:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 @app.post("/api/analyze/screenshot")
 def screenshot_analysis():

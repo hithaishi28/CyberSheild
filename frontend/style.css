@@ -252,6 +252,7 @@ a:focus-visible, button:focus-visible, select:focus-visible, textarea:focus-visi
   height: auto;
 }
 
+.hero-image-frame {
   position: relative;
   width: min(460px, 100%);
   border-radius: 20px;
@@ -741,6 +742,28 @@ textarea::placeholder { color: #67758d; }
 .quiz-feedback.ok { border-color: var(--green); }
 .quiz-feedback.no { border-color: var(--amber); }
 
+/* Answer feedback uses a symbol and label as well as color. */
+.choice.answer-correct, .quiz-option.answer-correct {
+  background: rgba(36, 174, 107, .17);
+  border: 1px solid #63e6a5;
+  color: #d9ffea;
+}
+.choice.answer-incorrect, .quiz-option.answer-incorrect {
+  background: rgba(217, 65, 87, .17);
+  border: 1px solid #ff6b83;
+  color: #ffe0e5;
+}
+.choice.answer-correct:disabled, .choice.answer-incorrect:disabled { opacity: 1; cursor: default; }
+.answer-symbol { display: inline-block; font-weight: 800; margin-right: 5px; }
+.answer-status { margin-left: auto; padding-left: 10px; font-weight: 800; white-space: nowrap; }
+.answer-correct .answer-symbol, .answer-correct .answer-status { color: #75f2b0; }
+.answer-incorrect .answer-symbol, .answer-incorrect .answer-status { color: #ff95a6; }
+.feedback.good, .quiz-feedback.ok { border-left-color: #63e6a5; background: rgba(36, 174, 107, .14); }
+.feedback.bad, .quiz-feedback.no { border-left-color: #ff6b83; background: rgba(217, 65, 87, .14); }
+.feedback.good b, .quiz-feedback.ok strong { color: #75f2b0; }
+.feedback.bad b, .quiz-feedback.no strong { color: #ff95a6; }
+.quiz-option { flex-wrap: wrap; }
+
 /* Dashboard Page */
 .dashboard-stack { display: grid; gap: 18px; }
 .kpi-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
@@ -886,4 +909,55 @@ footer { border-top: 1px solid var(--line); padding: 26px 0; background: #080d18
     --red: #ff3333;
     --focus: 0 0 0 3px rgba(0,102,255,0.26), 0 0 22px rgba(0,102,255,0.19);
   }
+}
+
+/* Larger type throughout the interface for more comfortable reading. */
+body { font-size: 17px; }
+.topbar nav a, .footer-row a, .top-action { font-size: 15px; }
+.eyebrow, .stats span, .stats-note, .hero-note, .card-link, .footer-row > span,
+.dash-card span, .mastery-item small, .timeline-item small { font-size: 13px; }
+.section-head > p, .feature-card p, .threat-grid p, .side-note p, .fine,
+.sim-scenario-body p, .strip-card p, .preset-copy small, .permission-card small,
+.perm-result p, .checklist p, .lesson-body p, .lesson-body ul, .quiz-intro-card p,
+.quiz-option, .quiz-feedback, .dash-history table, .timeline-item, .action-steps,
+.resource-list a, .emergency, .arch-grid p, .result p, .result li,
+.chain-box, .combo-warn, .empty-state, .donut-legend-row { font-size: 15px; line-height: 1.65; }
+.feature-card h3, .threat-grid h3, .permission-card strong, .lesson-head h3,
+.quiz-item h4, .perm-result h4, .checklist h3, .sim-scenario-body h4,
+.chart-card h3, .dash-history h3, .strip-card b, .preset-copy b, .result h4 { font-size: 16px; }
+.btn, .choice, .text-button, .tab, label, select, textarea, .resource-list a { font-size: 15px; }
+.chain-node strong, .rule-bar-top, .step-label { font-size: 13px; }
+.feature-card, .permission-card, .sim-scenario-card { height: auto; }
+@media (max-width: 950px) {
+  .topbar nav a { font-size: 14px; }
+  .topbar nav { gap: 12px; }
+}
+@media (max-width: 680px) {
+  .topbar nav a { font-size: 16px; }
+  .chain-nodes { overflow-x: auto; }
+}
+
+/* Visual detail that leaves existing controls and page structure untouched. */
+.hero-image-frame { background: #0b1428; isolation: isolate; }
+.hero-img { transition: transform .7s ease, filter .7s ease; }
+.hero-image-frame:hover .hero-img { transform: scale(1.045); filter: saturate(1.15); }
+.visual-feature-card, .threat-photo-card, .panel, .page-banner-visual { transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+.visual-feature-card, .threat-photo-card { overflow: hidden; }
+.visual-feature-card:hover, .visual-feature-card:focus-visible,
+.threat-photo-card:hover, .threat-photo-card:focus-visible {
+  transform: translateY(-6px);
+  border-color: rgba(80,225,229,.42);
+  box-shadow: 0 20px 44px rgba(0,0,0,.32), 0 0 26px rgba(80,225,229,.09);
+}
+.visual-feature-card .card-media img, .threat-photo-card img { transition: transform .55s ease, filter .55s ease; }
+.visual-feature-card:hover .card-media img, .threat-photo-card:hover img { transform: scale(1.045); filter: saturate(1.12); }
+.card-media { overflow: hidden; }
+.page-banner { position: relative; overflow: hidden; }
+.page-banner::before { content: ''; position: absolute; width: 280px; height: 280px; right: 15%; top: -170px; background: radial-gradient(circle, rgba(80,225,229,.14), transparent 70%); pointer-events: none; }
+.page-banner-visual { position: relative; }
+.page-banner-visual:hover { border-color: rgba(80,225,229,.5); box-shadow: 0 18px 46px rgba(0,0,0,.4), 0 0 24px rgba(80,225,229,.12); }
+.choice:hover, .permission-card:hover, .lesson-grid details:hover { border-color: rgba(80,225,229,.55); }
+@media (prefers-reduced-motion: reduce) {
+  .hero-img, .visual-feature-card, .threat-photo-card, .page-banner-visual,
+  .visual-feature-card .card-media img, .threat-photo-card img { transition: none; }
 }

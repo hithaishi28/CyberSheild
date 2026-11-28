@@ -32,7 +32,7 @@ async function api(path, options = {}, timeoutMs = API_CONFIG.timeoutMs) {
       throw new Error(`The backend did not respond within ${timeoutMs / 1000} seconds. Check that Flask is running.`);
     }
     if (error instanceof TypeError) {
-      throw new Error(`Cannot reach CyberShield backend at ${API_CONFIG.baseUrl.replace(/\/api$/, '')}. Start Flask and open http://127.0.0.1:5000.`);
+      throw new Error(`Cannot reach CyberShield backend at ${API_CONFIG.baseUrl.replace(/\/api$/, '')}. Check that the Flask server is running and refresh this page.`);
     }
     throw error;
   } finally {
@@ -367,9 +367,9 @@ if ($('#simulatorUI')) {
       </div>
       <p class="sim-prompt">${esc(step.prompt)}</p>
       <div class="choice-list">
-        ${step.options.map((x, i) => `<button class="choice sim-choice" data-i="${i}" ${sim.answered ? 'disabled' : ''}>${esc(x.text)}</button>`).join('')}
+        ${step.options.map((x, i) => `<button class="choice sim-choice ${sim.answered && i === sim.selected ? (x.safe ? 'answer-correct' : 'answer-incorrect') : ''}" data-i="${i}" ${sim.answered ? 'disabled' : ''}>${sim.answered && i === sim.selected ? (x.safe ? '<span class="answer-symbol" aria-label="Correct">✓</span> ' : '<span class="answer-symbol" aria-label="Incorrect">✕</span> ') : ''}${esc(x.text)}</button>`).join('')}
       </div>
-      ${sim.answered ? `<div class="feedback ${o.safe ? 'good' : 'bad'}"><b>${o.safe ? 'Good choice' : 'Pause and reconsider'}.</b> ${esc(o.feedback)}</div>` : ''}
+      ${sim.answered ? `<div class="feedback ${o.safe ? 'good' : 'bad'}" role="status"><b>${o.safe ? '✓ Correct — good choice' : '✕ Incorrect — pause and reconsider'}.</b> ${esc(o.feedback)}</div>` : ''}
       <div class="sim-footer">
         <span class="step-label">${sim.score} SAFE DECISIONS · <button type="button" class="text-button" id="simBack">← All scenarios</button></span>
         ${sim.answered ? `<button id="simNext" class="btn primary small">${sim.index === s.steps.length - 1 ? 'Finish scenario' : 'Next decision'} →</button>` : ''}
@@ -594,6 +594,13 @@ if ($('#quiz')) {
     `;
 
     $('#resetQuiz').onclick = renderQuiz;
+    $$('.quiz-option input', root).forEach(input => input.addEventListener('change', () => {
+      const item = input.closest('.quiz-item');
+      $$('.quiz-option', item).forEach(option => {
+        option.classList.remove('answer-correct', 'answer-incorrect');
+        option.querySelector('.answer-status')?.remove();
+      });
+    }));
     $('#submitQuiz').onclick = async e => {
       const answers = quizQuestions.map((_, i) => {
         const a = $(`input[name="q${i}"]:checked`);
@@ -603,9 +610,21 @@ if ($('#quiz')) {
       busy(e.currentTarget, true, 'Checking');
       try {
         const r = await api('/quiz/submit', json({ answers }));
+        $$('.quiz-item', root).forEach((item, i) => {
+          const selected = item.querySelector(`input[value="${answers[i]}"]`)?.closest('.quiz-option');
+          if (!selected) return;
+          selected.classList.remove('answer-correct', 'answer-incorrect');
+          selected.querySelector('.answer-status')?.remove();
+          const correct = r.feedback[i].correct;
+          selected.classList.add(correct ? 'answer-correct' : 'answer-incorrect');
+          const status = document.createElement('span');
+          status.className = 'answer-status';
+          status.textContent = correct ? '✓ Correct' : '✕ Incorrect';
+          selected.append(status);
+        });
         $('#quizResult').innerHTML = `
           <h3 style="margin:0 0 10px">${r.score} / ${r.total} correct · ${r.percent}%</h3>
-          ${r.feedback.map(f => `<p class="quiz-feedback ${f.correct ? 'ok' : 'no'}">${f.correct ? '✓' : '↻'} ${esc(f.why)}</p>`).join('')}
+          ${r.feedback.map((f, i) => `<p class="quiz-feedback ${f.correct ? 'ok' : 'no'}"><strong>${f.correct ? '✓ Correct' : '✕ Incorrect'} · Question ${i + 1}:</strong> ${esc(f.why)}</p>`).join('')}
         `;
       } catch (err) {
         toast(err.message);

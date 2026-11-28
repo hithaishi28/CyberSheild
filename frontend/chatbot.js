@@ -32,7 +32,7 @@
  }
  function row(role,label){const wrap=document.createElement('div');wrap.className=`chat-row ${role}`;const meta=document.createElement('div');meta.className='chat-meta';meta.textContent=label;const bubble=document.createElement('div');bubble.className='chat-bubble';wrap.append(meta,bubble);log.append(wrap);return{wrap,bubble}}
  function addUser(text){const {bubble}=row('user','You');bubble.textContent=text;scrollBottom()}
- function addAssistant(text,source,notice){const {bubble}=row('assistant',source==='groq'?'CyberShield AI · Groq':'CyberShield AI · Local guidance');if(source==='groq' && notice){const n=document.createElement('div');n.className='chat-notice';n.textContent=notice;bubble.append(n)}renderMarkdown(bubble,text);}
+ function addAssistant(text,source,notice){const {bubble}=row('assistant',source==='groq'?'CyberShield AI · Groq':'CyberShield AI · Local guidance');if(notice){const n=document.createElement('div');n.className='chat-notice';n.textContent=notice;bubble.append(n)}renderMarkdown(bubble,text);scrollBottom()}
  function addTyping(){const {wrap,bubble}=row('assistant','CyberShield AI is thinking');bubble.classList.add('chat-typing');bubble.innerHTML='<i></i><i></i><i></i>';scrollBottom();return wrap}
  function addError(message,text,requestId){const {bubble}=row('assistant','Could not get a reply');const detail=document.createElement('div');detail.className='chat-error';detail.textContent=message;bubble.append(detail);const retry=document.createElement('button');retry.className='chat-retry';retry.type='button';retry.textContent='Retry';retry.onclick=()=>sendChat(text,requestId,true);bubble.append(retry);scrollBottom()}
  async function sendChat(text,requestId=uid(),alreadyShown=false){
@@ -40,7 +40,7 @@
   if(!alreadyShown)addUser(clean);pending=true;sendButton.disabled=true;input.disabled=true;const typing=addTyping();
   try{
    const context=window.cyberShieldChatContext?JSON.parse(JSON.stringify(window.cyberShieldChatContext)):undefined;
-   const result=await api('/chat',json({message:clean,language:language.value,conversation_id:conversationId||undefined,request_id:requestId,context}),30000);
+   const result=await api('/chat',json({message:clean,language:language.value,conversation_id:conversationId||undefined,request_id:requestId,context}),90000);
    conversationId=result.conversation_id;typing.remove();addAssistant(result.response,result.source,result.notice);
   }catch(error){typing.remove();addError(error.message,clean,requestId)}
   finally{pending=false;sendButton.disabled=false;input.disabled=false;input.focus()}
