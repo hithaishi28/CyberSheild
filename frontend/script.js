@@ -251,7 +251,9 @@ if ($('#analyzeText')) {
     try {
       const fd = new FormData();
       fd.append('image', file);
-      renderAssessment(await api('/analyze/screenshot', { method: 'POST', body: fd }), true);
+      // Multilingual OCR can take longer than lightweight JSON requests,
+      // particularly while a Render free instance is waking up.
+      renderAssessment(await api('/analyze/screenshot', { method: 'POST', body: fd }, 55000), true);
     } catch (err) {
       toast(err.message);
     } finally {

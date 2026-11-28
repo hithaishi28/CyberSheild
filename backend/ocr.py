@@ -43,7 +43,11 @@ def extract_text(path):
         raise ValueError("Image is too large for local OCR (maximum dimension 5000px).")
 
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    scale = 1.5 if max(h, w) < 2200 else 1.0
+    # Keep OCR responsive on the free hosting tier.  Enlarging an already
+    # high-resolution screenshot adds little accuracy but can make the three
+    # language OCR pass exceed the browser request timeout.
+    longest_side = max(h, w)
+    scale = 1.35 if longest_side < 1400 else min(1.0, 1800 / longest_side)
     if scale != 1.0:
         gray = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
     gray = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1]
@@ -56,7 +60,9 @@ def extract_text(path):
         config += f' --tessdata-dir "{language_dir}"'
 
     try:
-        return pytesseract.image_to_string(pil_image, config=config, lang="eng+hin+kan").strip()
+        return pytesseract.image_to_string(
+            pil_image, config=config, lang="eng+hin+kan", timeout=35
+        ).strip()
     except pytesseract.TesseractNotFoundError as exc:
         raise RuntimeError(
             "Tesseract OCR is not installed or not on PATH. Install it and the eng, hin and kan language packs, then restart the server."
@@ -64,7 +70,9 @@ def extract_text(path):
     except Exception:
         # Fall back to English-only if additional language packs are not installed.
         try:
-            return pytesseract.image_to_string(pil_image, config="--psm 6", lang="eng").strip()
+            return pytesseract.image_to_string(
+                pil_image, config="--psm 6", lang="eng", timeout=12
+            ).strip()
         except pytesseract.TesseractNotFoundError as exc:
             raise RuntimeError(
                 "Tesseract OCR is not installed or not on PATH. Install it and the eng, hin and kan language packs, then restart the server."
