@@ -50,7 +50,7 @@ def extract_text(path):
     # Screenshot text is already rasterised.  Avoid enlarging it, and limit
     # very large uploads before invoking the comparatively expensive
     # multilingual OCR engine.
-    scale = min(1.0, 1400 / longest_side)
+    scale = min(1.0, 900 / longest_side)
     if scale != 1.0:
         gray = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
     gray = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1]
@@ -73,8 +73,17 @@ def extract_text(path):
                 "Tesseract is installed, but its English language data is unavailable. "
                 "Install the tesseract-ocr-eng package and restart the server."
             )
+        # Start with a compact English pass.  It is much faster on a free
+        # hosting CPU and reliably captures Latin-script URLs, OTPs, bank
+        # names and KYC terms.  Only use the heavier multilingual engine when
+        # that first pass finds virtually no text.
+        fast_text = pytesseract.image_to_string(
+            pil_image, config=f"{config} --oem 1", lang="eng", timeout=18
+        ).strip()
+        if len(fast_text) >= 4 or languages == ["eng"]:
+            return fast_text
         return pytesseract.image_to_string(
-            pil_image, config=config, lang="+".join(languages), timeout=35
+            pil_image, config=f"{config} --oem 1", lang="+".join(languages), timeout=28
         ).strip()
     except pytesseract.TesseractNotFoundError as exc:
         raise RuntimeError(
@@ -83,18 +92,10 @@ def extract_text(path):
     except ValueError:
         raise
     except RuntimeError as exc:
-        # Multilingual OCR can be slow on a cold/free service.  A short
-        # English-only fallback still extracts URLs, bank names, OTPs and
-        # other key scam cues instead of failing the whole scan.
         if "timeout" in str(exc).lower():
-            try:
-                return pytesseract.image_to_string(
-                    pil_image, config=config, lang="eng", timeout=12
-                ).strip()
-            except Exception as fallback_exc:
-                raise RuntimeError(
-                    "OCR took too long for this image. Crop the message area or upload a clearer screenshot and retry."
-                ) from fallback_exc
+            raise RuntimeError(
+                "OCR took too long for this image. Crop the message area or upload a clearer screenshot and retry."
+            ) from exc
         raise RuntimeError(
             "OCR could not finish for this image. Try a clearer screenshot with larger text, then retry."
         ) from exc
