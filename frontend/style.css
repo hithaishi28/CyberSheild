@@ -15,6 +15,12 @@
   --red: #ff6b83;
   --focus: 0 0 0 3px rgba(80, 225, 229, 0.26), 0 0 22px rgba(80, 225, 229, 0.19);
 }
+[data-theme="light"] { --bg:#edf5ff; --panel:#ffffff; --panel2:#f6faff; --text:#11233d; --muted:#52647b; --line:rgba(35,75,120,.18); --cyan:#047e92; --blue:#2468c9; }
+[data-theme="light"] body { background:radial-gradient(56rem 38rem at 86% -12%,rgba(72,101,220,.14),transparent 56%),var(--bg); }
+[data-theme="light"] .topbar { background:rgba(255,255,255,.92); }
+[data-theme="light"] .topbar nav a,[data-theme="light"] .footer-row a { color:#40536c; }
+[data-theme="light"] .btn.ghost,[data-theme="light"] .feature-card,[data-theme="light"] .permission-card,[data-theme="light"] .chart-card,[data-theme="light"] .result { color:var(--text); background:var(--panel); }
+.account-controls{margin-left:auto;display:flex;gap:8px;align-items:center}.theme-toggle,.logout-button{border:1px solid var(--line);background:transparent;color:var(--text);padding:7px 10px;border-radius:8px;cursor:pointer;font-size:12px}.theme-toggle:hover,.logout-button:hover{border-color:var(--cyan);color:var(--cyan)}
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 88px; font-size: 110%; }
@@ -890,6 +896,84 @@ footer { border-top: 1px solid var(--line); padding: 26px 0; background: #080d18
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Light surfaces need their own foregrounds; many original cards used fixed dark fills. */
+[data-theme="light"] .eyebrow { color:#056879; }
+[data-theme="light"] .hero-note { color:#465e78; }
+[data-theme="light"] .stats,
+[data-theme="light"] .threats,
+[data-theme="light"] .wf-step,
+[data-theme="light"] .strip-card,
+[data-theme="light"] .checklist,
+[data-theme="light"] .chain-detail,
+[data-theme="light"] .chain-box,
+[data-theme="light"] .rule-bar-item,
+[data-theme="light"] .dropzone,
+[data-theme="light"] .mono-pill,
+[data-theme="light"] .result pre,
+[data-theme="light"] .examples button,
+[data-theme="light"] .choice,
+[data-theme="light"] .quiz-feedback { background:#fff; color:#11233d; border-color:#c5d4e6; }
+[data-theme="light"] .stats strong { color:#11233d; }
+[data-theme="light"] .stats span { color:#425873; }
+[data-theme="light"] select,
+[data-theme="light"] textarea,
+[data-theme="light"] input { background:#fff; color:#11233d; border-color:#aebfd3; }
+[data-theme="light"] .feedback,
+[data-theme="light"] .chain-example,
+[data-theme="light"] .combo-warn { background:#e8f1fb; color:#17344f; }
+[data-theme="light"] .answer-correct .answer-symbol,
+[data-theme="light"] .answer-correct .answer-status { color:#08773f; }
+[data-theme="light"] .answer-incorrect .answer-symbol,
+[data-theme="light"] .answer-incorrect .answer-status { color:#ab2339; }
+
+/* Light surfaces across all feature pages. Keep image areas and badges dark. */
+[data-theme="light"] .page-banner,
+[data-theme="light"] .panel,
+[data-theme="light"] .side-note,
+[data-theme="light"] .visual-feature-card,
+[data-theme="light"] .threat-photo-card,
+[data-theme="light"] .workflow-banner,
+[data-theme="light"] .sim-scenario-card,
+[data-theme="light"] .lesson-visual-grid details,
+[data-theme="light"] .dash-card,
+[data-theme="light"] .mastery-item,
+[data-theme="light"] .timeline-item,
+[data-theme="light"] .pill-tab,
+[data-theme="light"] .cap-badge,
+[data-theme="light"] footer { background:#fff; color:#11233d; border-color:#c5d4e6; }
+[data-theme="light"] .card-body h3,
+[data-theme="light"] .threat-photo-body h3,
+[data-theme="light"] .dash-card strong,
+[data-theme="light"] .sim-prompt,
+[data-theme="light"] .lesson-body ul,
+[data-theme="light"] .quiz-option,
+[data-theme="light"] .dash-history td,
+[data-theme="light"] .donut-legend-row span,
+[data-theme="light"] .action-steps,
+[data-theme="light"] .action-steps strong,
+[data-theme="light"] .emergency { color:#243c58; }
+[data-theme="light"] .permission-card:has(input:checked),
+[data-theme="light"] .choice:hover:not(:disabled),
+[data-theme="light"] .dropzone:hover { background:#e4f3fa; color:#11233d; }
+[data-theme="light"] .choice.answer-correct,
+[data-theme="light"] .quiz-option.answer-correct { background:#e0f5e9; color:#145333; border-color:#258c57; }
+[data-theme="light"] .choice.answer-incorrect,
+[data-theme="light"] .quiz-option.answer-incorrect { background:#fce9ed; color:#85283b; border-color:#c3445a; }
+[data-theme="light"] .feedback.good b,
+[data-theme="light"] .quiz-feedback.ok strong { color:#08773f; }
+[data-theme="light"] .feedback.bad b,
+[data-theme="light"] .quiz-feedback.no strong { color:#ab2339; }
+[data-theme="light"] .media-badge { color:#88f1f3; }
+[data-theme="light"] .media-badge.blue { color:#abcaff; }
+[data-theme="light"] .toast { color:#f5f8ff; }
+
+@media (max-width:720px) {
+  [data-theme="light"] .topbar nav { background:#fff; border-bottom-color:#c5d4e6; box-shadow:0 12px 24px rgba(22,42,70,.12); }
+  [data-theme="light"] .topbar nav a { color:#243c58; }
+  [data-theme="light"] .topbar nav a:hover,
+  [data-theme="light"] .topbar nav a.active { color:#006779; }
 }
 
 /* Light‑mode overrides – respects OS preference */

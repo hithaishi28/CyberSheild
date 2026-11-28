@@ -43,68 +43,73 @@ def init_db():
           lesson TEXT PRIMARY KEY, completed_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
         """)
+        # Additive migration: existing anonymous demo records remain intact.
+        for table in ("analyses", "quiz_results", "simulator_progress", "permission_reviews", "learning_progress"):
+            columns = {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}
+            if "user_id" not in columns:
+                db.execute(f"ALTER TABLE {table} ADD COLUMN user_id INTEGER")
+        db.execute("""CREATE TABLE IF NOT EXISTS user_learning_progress (
+            user_id INTEGER NOT NULL, lesson TEXT NOT NULL, completed_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(user_id, lesson)
+        )""")
 
 
-def save_analysis(kind, text, language, score, category):
+def save_analysis(kind, text, language, score, category, user_id=None):
     with connection() as db:
         cur = db.execute(
-            "INSERT INTO analyses(kind,input,language,score,category) VALUES(?,?,?,?,?)",
-            (kind, text[:4000], language, score, category),
+            "INSERT INTO analyses(kind,input,language,score,category,user_id) VALUES(?,?,?,?,?,?)",
+            (kind, text[:4000], language, score, category, user_id),
         )
         return cur.lastrowid
 
 
-def clear_history():
+def clear_history(user_id=None):
     """Clear stored local demo records across all tables."""
     with connection() as db:
-        db.executescript("""
-        DELETE FROM analyses;
-        DELETE FROM quiz_results;
-        DELETE FROM simulator_progress;
-        DELETE FROM permission_reviews;
-        DELETE FROM learning_progress;
-        """)
+        for table in ("analyses", "quiz_results", "simulator_progress", "permission_reviews", "learning_progress"):
+            if user_id is None: db.execute(f"DELETE FROM {table}")
+            else: db.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
 
 
-def dashboard():
+def dashboard(user_id=None):
     with connection() as db:
-        counts = {r["kind"]: r["n"] for r in db.execute("SELECT kind,COUNT(*) n FROM analyses GROUP BY kind")}
-        quizzes = db.execute("SELECT COUNT(*) n, COALESCE(AVG(100.0*score/total),0) avg FROM quiz_results").fetchone()
-        sims = db.execute("SELECT COUNT(*) n, COALESCE(AVG(score),0) avg FROM simulator_progress").fetchone()
-        perms = db.execute("SELECT COUNT(*) n, COALESCE(AVG(risk),0) avg FROM permission_reviews").fetchone()
+        clause, params = ("user_id IS NULL", ()) if user_id is None else ("user_id = ?", (user_id,))
+        counts = {r["kind"]: r["n"] for r in db.execute(f"SELECT kind,COUNT(*) n FROM analyses WHERE {clause} GROUP BY kind", params)}
+        quizzes = db.execute(f"SELECT COUNT(*) n, COALESCE(AVG(100.0*score/total),0) avg FROM quiz_results WHERE {clause}", params).fetchone()
+        sims = db.execute(f"SELECT COUNT(*) n, COALESCE(AVG(score),0) avg FROM simulator_progress WHERE {clause}", params).fetchone()
+        perms = db.execute(f"SELECT COUNT(*) n, COALESCE(AVG(risk),0) avg FROM permission_reviews WHERE {clause}", params).fetchone()
         history = [
             dict(r)
             for r in db.execute(
-                "SELECT id,kind,input,language,score,category,created_at FROM analyses ORDER BY id DESC LIMIT 12"
+                f"SELECT id,kind,input,language,score,category,created_at FROM analyses WHERE {clause} ORDER BY id DESC LIMIT 12", params
             )
         ]
-        risk_rows = db.execute("SELECT category, COUNT(*) n FROM analyses GROUP BY category").fetchall()
+        risk_rows = db.execute(f"SELECT category, COUNT(*) n FROM analyses WHERE {clause} GROUP BY category", params).fetchall()
         risk_breakdown = {"Low": 0, "Medium": 0, "High": 0, "Critical": 0}
         for row in risk_rows:
             if row["category"] in risk_breakdown:
                 risk_breakdown[row["category"]] = row["n"]
 
-        completed_lessons = [
-            r["lesson"]
-            for r in db.execute("SELECT lesson FROM learning_progress ORDER BY completed_at ASC, rowid ASC")
-        ]
+        lesson_table = "learning_progress" if user_id is None else "user_learning_progress"
+        lesson_clause, lesson_params = ("user_id IS NULL", ()) if user_id is None else ("user_id = ?", (user_id,))
+        completed_lessons = [r["lesson"] for r in db.execute(f"SELECT lesson FROM {lesson_table} WHERE {lesson_clause} ORDER BY completed_at ASC", lesson_params)]
         completed_scenarios = {
             r["scenario"]: {"attempts": r["attempts"], "best_score": r["best_score"]}
             for r in db.execute(
-                "SELECT scenario, COUNT(*) attempts, MAX(score) best_score FROM simulator_progress GROUP BY scenario"
+                f"SELECT scenario, COUNT(*) attempts, MAX(score) best_score FROM simulator_progress WHERE {clause} GROUP BY scenario", params
             )
         }
         activities = [
             dict(r)
-            for r in db.execute("""
+            for r in db.execute(f"""
               SELECT kind, detail, created_at FROM (
-                SELECT id AS seq, kind, category || ' indicator (' || score || '/100)' detail, created_at FROM analyses
-                UNION ALL SELECT id, 'quiz', 'Score ' || score || '/' || total, created_at FROM quiz_results
-                UNION ALL SELECT id, 'simulator', scenario || ' · ' || score || '% safe choices', created_at FROM simulator_progress
-                UNION ALL SELECT id, 'permissions', risk || '/100 awareness indicator', created_at FROM permission_reviews
-                UNION ALL SELECT rowid, 'lesson', lesson || ' completed', completed_at FROM learning_progress
+                SELECT id AS seq, kind, category || ' indicator (' || score || '/100)' detail, created_at FROM analyses WHERE {clause}
+                UNION ALL SELECT id, 'quiz', 'Score ' || score || '/' || total, created_at FROM quiz_results WHERE {clause}
+                UNION ALL SELECT id, 'simulator', scenario || ' · ' || score || '% safe choices', created_at FROM simulator_progress WHERE {clause}
+                UNION ALL SELECT id, 'permissions', risk || '/100 awareness indicator', created_at FROM permission_reviews WHERE {clause}
+                UNION ALL SELECT rowid, 'lesson', lesson || ' completed', completed_at FROM learning_progress WHERE {clause}
               ) ORDER BY created_at DESC, seq DESC LIMIT 12
-            """)
+            """, params * 5)
         ]
         return {
             "screenshots": counts.get("screenshot", 0),

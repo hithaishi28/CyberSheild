@@ -1,6 +1,19 @@
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
+// Dark is deliberate default; system preference never overrides it.
+const savedTheme = localStorage.getItem('cybershield-theme') || 'dark';
+document.documentElement.dataset.theme = savedTheme;
+const header = $('.topbar');
+if (header) {
+  const controls = document.createElement('div'); controls.className = 'account-controls';
+  controls.innerHTML = '<button class="theme-toggle" type="button" aria-label="Switch color theme"></button><button class="logout-button" type="button">Log out</button>';
+  header.append(controls);
+  const renderTheme = () => controls.querySelector('.theme-toggle').textContent = document.documentElement.dataset.theme === 'dark' ? '☀ Light' : '◐ Dark';
+  renderTheme(); controls.querySelector('.theme-toggle').onclick = () => { document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('cybershield-theme', document.documentElement.dataset.theme); renderTheme(); };
+  controls.querySelector('.logout-button').onclick = async () => { await fetch('/api/auth/logout', {method:'POST'}); location.assign('/'); };
+}
+
 const API_CONFIG = Object.freeze({
   baseUrl: (window.CYBERSHIELD_API_BASE || `${location.origin}/api`).replace(/\/$/, ''),
   timeoutMs: 20000,

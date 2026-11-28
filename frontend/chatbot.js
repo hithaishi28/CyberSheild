@@ -51,4 +51,5 @@
  input.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();form.requestSubmit()}});
  form.addEventListener('submit',event=>{event.preventDefault();const text=input.value.trim();if(!text||pending)return;input.value='';count.textContent='0 / 4000';sendChat(text)});
  fresh.addEventListener('click',async()=>{if(pending){toast('Wait for the current reply before starting a new conversation.');return}const oldId=conversationId;conversationId=null;log.innerHTML=welcome();if(oldId){try{await api('/chat/reset',json({conversation_id:oldId}))}catch(error){toast(`Chat cleared on this screen; server history could not be cleared: ${error.message}`)}}input.focus()});
+ fetch('/api/chat/history').then(r=>r.ok?r.json():[]).then(items=>{if(!items.length)return;log.innerHTML='';items.forEach(item=>item.role==='user'?addUser(item.content):addAssistant(item.content,'groq'));}).catch(()=>{});
 })();

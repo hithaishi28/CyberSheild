@@ -4,7 +4,10 @@ import json
 import os
 import sys
 import uuid
-from flask import Flask, jsonify, request, send_from_directory
+import secrets
+from urllib.parse import urlencode
+from urllib.request import Request as UrlRequest, urlopen
+from flask import Flask, jsonify, request, send_from_directory, session, redirect
 from werkzeug.exceptions import BadRequest, HTTPException, UnsupportedMediaType
 from werkzeug.utils import secure_filename
 
@@ -15,6 +18,7 @@ if not __package__:
 
 from .chatbot import ChatError, MAX_MESSAGE_CHARS, conversations, rate_limiter, reply as chatbot_reply
 from .database import clear_history, connection, dashboard, init_db, save_analysis
+from .accounts import authenticate, init_accounts, register, chat_history, save_chat_message, clear_chat_history, google_account
 from .detector import assess
 from .multilingual import identify
 from .ocr import extract_text, tesseract_executable
@@ -35,7 +39,13 @@ UPLOADS = ROOT / "uploads"
 UPLOADS.mkdir(exist_ok=True)
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
+app.config["SECRET_KEY"] = os.environ.get("CYBERSHIELD_SECRET_KEY") or "local-development-only-change-me"
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("RENDER") == "true"
+app.config["REQUIRE_LOGIN"] = True
 init_db()
+init_accounts()
 
 PAGE_ROUTES = {
     "detector": "detector.html",
@@ -47,6 +57,12 @@ PAGE_ROUTES = {
     "resources": "resources.html",
 }
 
+def current_user_id():
+    return session.get("user_id") if isinstance(session.get("user_id"), int) else None
+
+def login_required():
+    return app.config.get("REQUIRE_LOGIN", True) and not current_user_id()
+
 
 @app.after_request
 def security_headers(response):
@@ -55,18 +71,29 @@ def security_headers(response):
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     return response
 
+@app.before_request
+def require_authenticated_api():
+    if request.path.startswith("/api/") and request.path not in {"/api/health", "/api/auth/login", "/api/auth/register", "/api/auth/me"} and login_required():
+        return error("Sign in required.", 401)
+
 
 @app.get("/")
 def home():
+    if login_required():
+        return send_from_directory(FRONTEND_DIR, "auth.html")
     return send_from_directory(FRONTEND_DIR, "index.html")
 
 
 @app.get("/<page>")
 def feature_page(page):
     clean = page[:-5] if page.endswith(".html") else page
+    if page in {"auth.css", "auth.js"}:
+        return send_from_directory(FRONTEND_DIR, page)
+    if login_required():
+        return redirect("/")
     if clean in PAGE_ROUTES:
         return send_from_directory(FRONTEND_DIR, PAGE_ROUTES[clean])
-    if page in {"style.css", "script.js", "chatbot.css", "chatbot.js"}:
+    if page in {"style.css", "script.js", "chatbot.css", "chatbot.js", "auth.css", "auth.js"}:
         return send_from_directory(FRONTEND_DIR, page)
     return error("Not found.", 404)
 
@@ -82,6 +109,59 @@ def frontend_assets(asset):
 
 def error(message, status=400):
     return jsonify({"error": message}), status
+
+@app.post("/api/auth/register")
+def auth_register():
+    data, failure = json_body()
+    if failure: return failure
+    try:
+        user_id = register(data.get("name"), data.get("age"), data.get("language"), data.get("email"), data.get("password"))
+    except ValueError as exc:
+        return error(str(exc))
+    session.clear(); session["user_id"] = user_id
+    return jsonify({"ok": True, "user": {"id": user_id, "name": data["name"].strip(), "language": data["language"]}}), 201
+
+@app.post("/api/auth/login")
+def auth_login():
+    data, failure = json_body()
+    if failure: return failure
+    user = authenticate(data.get("email"), data.get("password"))
+    if not user: return error("Email or password is incorrect.", 401)
+    session.clear(); session["user_id"] = user["id"]
+    return jsonify({"ok": True, "user": user})
+
+@app.post("/api/auth/logout")
+def auth_logout():
+    session.clear(); return jsonify({"ok": True})
+
+@app.get("/api/auth/me")
+def auth_me():
+    if not current_user_id(): return error("Sign in required.", 401)
+    return jsonify({"id": current_user_id()})
+
+@app.get("/auth/google")
+def auth_google():
+    client_id = os.environ.get("GOOGLE_CLIENT_ID")
+    if not client_id: return error("Google sign-in is not configured. Set Google OAuth credentials before enabling it.", 503)
+    state = secrets.token_urlsafe(24); session["google_state"] = state
+    callback = request.url_root.rstrip("/") + "/auth/google/callback"
+    return redirect("https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({"client_id":client_id,"redirect_uri":callback,"response_type":"code","scope":"openid email profile","state":state}))
+
+@app.get("/auth/google/callback")
+def auth_google_callback():
+    if request.args.get("state") != session.pop("google_state", None): return error("Invalid Google sign-in state.", 400)
+    code, client_id, client_secret = request.args.get("code"), os.environ.get("GOOGLE_CLIENT_ID"), os.environ.get("GOOGLE_CLIENT_SECRET")
+    if not code or not client_id or not client_secret: return error("Google sign-in is not configured.", 503)
+    try:
+        callback = request.url_root.rstrip("/") + "/auth/google/callback"
+        data = urlencode({"code":code,"client_id":client_id,"client_secret":client_secret,"redirect_uri":callback,"grant_type":"authorization_code"}).encode()
+        token = json.loads(urlopen(UrlRequest("https://oauth2.googleapis.com/token", data=data, headers={"Content-Type":"application/x-www-form-urlencoded"}), timeout=10).read())
+        info = json.loads(urlopen(UrlRequest("https://openidconnect.googleapis.com/v1/userinfo", headers={"Authorization":"Bearer " + token["access_token"]}), timeout=10).read())
+        if not info.get("email_verified") or not info.get("sub") or not info.get("email"): raise ValueError()
+        user = google_account(info["sub"], info["email"], info.get("name", "Google user")); session.clear(); session["user_id"] = user["id"]
+        return redirect("/dashboard")
+    except Exception:
+        return error("Google sign-in could not be completed. Please try again.", 502)
 
 
 def json_body():
@@ -145,7 +225,7 @@ def message_analysis():
         "language": language,
         "explanation": "We matched visible wording against common scam signals. No external service received your message.",
     })
-    result["id"] = save_analysis("message", text, language, result["score"], result["category"])
+    result["id"] = save_analysis("message", text, language, result["score"], result["category"], current_user_id())
     return jsonify(result)
 
 
@@ -191,7 +271,7 @@ def screenshot_analysis():
             "language": language,
             "explanation": "OCR extracted visible text, then the local rule-based detector checked for common warning patterns.",
         })
-        result["id"] = save_analysis("screenshot", text, language, result["score"], result["category"])
+        result["id"] = save_analysis("screenshot", text, language, result["score"], result["category"], current_user_id())
         return jsonify(result)
     except ValueError as e:
         return error(str(e))
@@ -219,7 +299,7 @@ def simulator_progress():
     if scenario not in {s["id"] for s in SCENARIOS} or not isinstance(score, int) or isinstance(score, bool) or not 0 <= score <= 100:
         return error("Provide a valid scenario and score from 0 to 100.")
     with connection() as db:
-        db.execute("INSERT INTO simulator_progress(scenario,score) VALUES(?,?)", (scenario, score))
+        db.execute("INSERT INTO simulator_progress(scenario,score,user_id) VALUES(?,?,?)", (scenario, score, current_user_id()))
     return jsonify({"saved": True})
 
 
@@ -277,7 +357,7 @@ def permission_analysis():
     ids = list(dict.fromkeys(ids))
     result = analyze_permissions(ids)
     with connection() as db:
-        db.execute("INSERT INTO permission_reviews(permissions,risk) VALUES(?,?)", (json.dumps(ids), result["risk"]))
+        db.execute("INSERT INTO permission_reviews(permissions,risk,user_id) VALUES(?,?,?)", (json.dumps(ids), result["risk"], current_user_id()))
     return jsonify(result)
 
 
@@ -328,7 +408,7 @@ def quiz_submit():
         return error("Submit one valid choice for every quiz question.")
     score = sum(a == q["answer"] for a, q in zip(answers, QUIZ))
     with connection() as db:
-        db.execute("INSERT INTO quiz_results(score,total) VALUES(?,?)", (score, len(QUIZ)))
+        db.execute("INSERT INTO quiz_results(score,total,user_id) VALUES(?,?,?)", (score, len(QUIZ), current_user_id()))
     return jsonify({
         "score": score,
         "total": len(QUIZ),
@@ -339,13 +419,13 @@ def quiz_submit():
 
 @app.get("/api/dashboard")
 def dashboard_api():
-    return jsonify(dashboard())
+    return jsonify(dashboard(current_user_id()))
 
 
 @app.post("/api/dashboard/reset")
 def dashboard_reset():
-    clear_history()
-    return jsonify({"cleared": True, "dashboard": dashboard()})
+    clear_history(current_user_id())
+    return jsonify({"cleared": True, "dashboard": dashboard(current_user_id())})
 
 
 LESSON_IDS = {"phishing", "digital-arrest", "fake-kyc", "links", "credentials", "mobile-apps"}
@@ -360,7 +440,10 @@ def learning_progress():
     if lesson not in LESSON_IDS:
         return error("Choose a supported learning lesson.")
     with connection() as db:
-        db.execute("INSERT OR IGNORE INTO learning_progress(lesson) VALUES(?)", (lesson,))
+        if current_user_id() is None:
+            db.execute("INSERT OR IGNORE INTO learning_progress(lesson,user_id) VALUES(?,?)", (lesson, None))
+        else:
+            db.execute("INSERT OR IGNORE INTO user_learning_progress(user_id,lesson) VALUES(?,?)", (current_user_id(), lesson))
     return jsonify({"saved": True, "lesson": lesson})
 
 
@@ -427,10 +510,16 @@ def chat_api():
         context = _chat_context(data.get("context"))
     except ValueError as exc:
         return jsonify({"success": False, "error": str(exc), "code": "invalid_request"}), 400
-    cached = conversations.cached(conversation_id, request_id)
+    user_id = current_user_id()
+    cached = None if user_id else conversations.cached(conversation_id, request_id)
     if cached:
         return jsonify(cached)
-    history, prior_language = conversations.get(conversation_id)
+    if user_id:
+        stored = chat_history(user_id)
+        history = [{"role": item["role"], "content": item["content"]} for item in stored]
+        prior_language = next((item["language"] for item in reversed(stored) if item["language"]), "")
+    else:
+        history, prior_language = conversations.get(conversation_id)
     try:
         result = chatbot_reply(message, language, history, context=context, prior_language=prior_language)
     except ChatError as exc:
@@ -447,7 +536,11 @@ def chat_api():
     if result.get("notice"):
         response["notice"] = result["notice"]
     next_history = history + [{"role": "user", "content": message}, {"role": "assistant", "content": result["response"]}]
-    conversations.save(conversation_id, next_history, result["language"], request_id, response)
+    if user_id:
+        save_chat_message(user_id, "user", message, result["language"])
+        save_chat_message(user_id, "assistant", result["response"], result["language"])
+    else:
+        conversations.save(conversation_id, next_history, result["language"], request_id, response)
     return jsonify(response)
 
 
@@ -463,8 +556,14 @@ def chat_reset_api():
         conversation_id = _valid_uuid(data.get("conversation_id"), "conversation_id")
     except ValueError as exc:
         return jsonify({"success": False, "error": str(exc), "code": "invalid_request"}), 400
-    conversations.reset(conversation_id)
+    if current_user_id(): clear_chat_history(current_user_id())
+    else: conversations.reset(conversation_id)
     return jsonify({"success": True, "conversation_id": conversation_id, "cleared": True})
+
+@app.get("/api/chat/history")
+def chat_history_api():
+    if not current_user_id(): return jsonify([])
+    return jsonify(chat_history(current_user_id()))
 
 
 if __name__ == "__main__":

@@ -9,3 +9,9 @@
 .chat-form-top label, .chat-form-top select, .chat-compose textarea { font-size: 14px; }
 .chat-heading small, .chat-meta, .chat-notice, .chat-privacy, .chat-form-foot { font-size: 12px; }
 @media(max-width:600px){.chatbot.is-open .chat-panel{width:calc(100vw - 16px)}.chat-toggle-label{font-size:14px}.chat-privacy{font-size:12px}}
+
+/* The chat widget retains its dark surface in both themes. */
+[data-theme="light"] .chat-toggle,
+[data-theme="light"] .chat-panel { color:#eef3ff; }
+[data-theme="light"] .chat-compose textarea { color:#eef3ff; background:transparent; }
+[data-theme="light"] .chat-form-top select { color:#eef3ff; background:#101a2b; }
