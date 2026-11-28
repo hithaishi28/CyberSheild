@@ -40,6 +40,18 @@ def test_message_analysis_english_hindi_kannada_and_mixed(client):
     assert rich["matched_terms"] and rich["rule_matches"]
 
 
+def test_ocr_short_link_and_reward_lure_variants_are_detected(client):
+    # Tesseract can read bit.ly as bit.1y; retain that useful scam signal.
+    text = "You've been specially selected for a limited-time reward. Hurry! Click bit.1y/QuickReward7 and get ₹500 in your UPI account."
+    result = client.post("/api/analyze/message", json={"text": text, "language": "auto"})
+    assert result.status_code == 200
+    body = result.get_json()
+    assert body["score"] >= 55
+    assert "suspicious link" in body["indicators"]
+    assert "reward or job lure" in body["indicators"]
+    assert "bit.1y/QuickReward7" in body["urls"]
+
+
 def test_message_validation_and_json_errors(client):
     assert client.post("/api/analyze/message", json={"text": ""}).status_code == 400
     assert client.post("/api/analyze/message", json={"text": "long enough", "language": "xx"}).status_code == 400

@@ -15,7 +15,7 @@
   --red: #ff6b83;
   --focus: 0 0 0 3px rgba(80, 225, 229, 0.26), 0 0 22px rgba(80, 225, 229, 0.19);
 }
-[data-theme="light"] { --bg:#edf5ff; --panel:#ffffff; --panel2:#f6faff; --text:#11233d; --muted:#52647b; --line:rgba(35,75,120,.18); --cyan:#047e92; --blue:#2468c9; }
+[data-theme="light"] { --bg:#edf5ff; --panel:#ffffff; --panel2:#f6faff; --text:#11233d; --muted:#52647b; --line:rgba(35,75,120,.18); --cyan:#047e92; --blue:#2468c9; --purple:#6847af; --green:#147a4d; --amber:#935d00; --red:#b52d46; }
 [data-theme="light"] body { background:radial-gradient(56rem 38rem at 86% -12%,rgba(72,101,220,.14),transparent 56%),var(--bg); }
 [data-theme="light"] .topbar { background:rgba(255,255,255,.92); }
 [data-theme="light"] .topbar nav a,[data-theme="light"] .footer-row a { color:#40536c; }
@@ -923,6 +923,20 @@ footer { border-top: 1px solid var(--line); padding: 26px 0; background: #080d18
 [data-theme="light"] .feedback,
 [data-theme="light"] .chain-example,
 [data-theme="light"] .combo-warn { background:#e8f1fb; color:#17344f; }
+/* Analysis reports use a few legacy fixed pale foregrounds. These rules only
+   apply to the light theme; the original dark-theme colors stay unchanged. */
+[data-theme="light"] label,
+[data-theme="light"] .result h4,
+[data-theme="light"] .signal-legend h4,
+[data-theme="light"] .rule-bar-top,
+[data-theme="light"] .risk-label { color:#1d3858; }
+[data-theme="light"] .result p,
+[data-theme="light"] .result li,
+[data-theme="light"] .risk-label span,
+[data-theme="light"] .result pre { color:#2f4968; }
+[data-theme="light"] .meter:before { background:#f7faff; color:#17304f; }
+[data-theme="light"] .term-pill { background:#fff0f3; border-color:#e9a9b5; color:#9b2740; }
+[data-theme="light"] .url-pill { background:#fff5df; border-color:#e4bf79; color:#765000; }
 [data-theme="light"] .answer-correct .answer-symbol,
 [data-theme="light"] .answer-correct .answer-status { color:#08773f; }
 [data-theme="light"] .answer-incorrect .answer-symbol,
@@ -954,6 +968,14 @@ footer { border-top: 1px solid var(--line); padding: 26px 0; background: #080d18
 [data-theme="light"] .action-steps,
 [data-theme="light"] .action-steps strong,
 [data-theme="light"] .emergency { color:#243c58; }
+/* Dashboard SVG labels were written with fixed light fills.  Override them on
+   light cards so the numeric data remains readable. */
+[data-theme="light"] .donut-wrap svg text,
+[data-theme="light"] .mastery-item svg text { fill:#17304f !important; }
+[data-theme="light"] .donut-wrap svg text:last-child { fill:#58708f !important; }
+[data-theme="light"] .mastery-item small { color:#425873; }
+[data-theme="light"] .dash-history td,
+[data-theme="light"] .timeline-item small { color:#425873; }
 [data-theme="light"] .permission-card:has(input:checked),
 [data-theme="light"] .choice:hover:not(:disabled),
 [data-theme="light"] .dropzone:hover { background:#e4f3fa; color:#11233d; }
@@ -974,25 +996,6 @@ footer { border-top: 1px solid var(--line); padding: 26px 0; background: #080d18
   [data-theme="light"] .topbar nav a { color:#243c58; }
   [data-theme="light"] .topbar nav a:hover,
   [data-theme="light"] .topbar nav a.active { color:#006779; }
-}
-
-/* Light‑mode overrides – respects OS preference */
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg: #f5f5f5;
-    --panel: #ffffff;
-    --panel2: #fafafa;
-    --text: #111111;
-    --muted: #555555;
-    --cyan: #0066ff;
-    --blue: #0044cc;
-    --purple: #663399;
-    --line: rgba(0,0,0,0.1);
-    --green: #008000;
-    --amber: #ffbf00;
-    --red: #ff3333;
-    --focus: 0 0 0 3px rgba(0,102,255,0.26), 0 0 22px rgba(0,102,255,0.19);
-  }
 }
 
 /* Larger type throughout the interface for more comfortable reading. */

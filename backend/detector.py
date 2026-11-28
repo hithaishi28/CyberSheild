@@ -18,7 +18,7 @@ RULES = [
         r"enter.{0,15}pin.{0,15}receive",
     ]),
     ("suspicious link", 22, [
-        r"https?://\S+", r"www\.\S+", r"\bbit\.ly\b", r"\btinyurl\b",
+        r"https?://\S+", r"www\.\S+", r"\bbit\.[l1]y\b", r"\btinyurl\b",
         r"\brb\.gy\b", r"\bis\.gd\b", r"click.{0,20}link",
         r"(?:sbi|hdfc|icici|axis|paytm|phonepe|gpay|kyc)[-_][a-z0-9-]+\.[a-z]{2,}",
     ]),
@@ -36,11 +36,15 @@ RULES = [
     ]),
     ("reward or job lure", 16, [
         r"won.{0,15}(?:lottery|prize|reward|cashback)", r"claim.{0,15}(?:prize|reward|bonus)",
+        r"(?:selected|limited.?time|hurry|offer valid).{0,35}(?:reward|prize|cashback|offer)",
         r"(?:part.?time|daily).{0,15}(?:job|income|earning)", r"telegram.{0,15}task",
     ]),
 ]
 
-URL_PATTERN = re.compile(r"(?:https?://|www\.)[^\s<>\"']+", re.IGNORECASE)
+# OCR frequently confuses the lowercase "l" in bit.ly with "1".  Recognise
+# that common short-link form for display and awareness scoring, while keeping
+# it non-clickable in the UI.
+URL_PATTERN = re.compile(r"(?:https?://|www\.)[^\s<>\"']+|\bbit\.[l1]y(?:/[^\s<>\"']*)?", re.IGNORECASE)
 
 
 def _extract_urls(text):

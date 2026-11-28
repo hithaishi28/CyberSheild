@@ -18,7 +18,9 @@ def test_authentication_and_private_dashboard(client):
     app.config["REQUIRE_LOGIN"] = False
 
 
-def test_google_requires_real_configuration(client):
+def test_google_requires_real_configuration(client, monkeypatch):
+    monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
+    monkeypatch.delenv("GOOGLE_CLIENT_SECRET", raising=False)
     assert client.get("/auth/google").status_code == 503
 
 
