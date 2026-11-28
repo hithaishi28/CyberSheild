@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: cybershield
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: CYBERSHIELD_SECRET_KEY
+        generateValue: true
+      - key: CYBERSHIELD_DB_PATH
+        value: /var/data/cybershield.sqlite3
+    disk:
+      name: cybershield-data
+      mountPath: /var/data
+      sizeGB: 1

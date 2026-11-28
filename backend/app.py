@@ -10,6 +10,7 @@ from urllib.request import Request as UrlRequest, urlopen
 from flask import Flask, jsonify, request, send_from_directory, session, redirect
 from werkzeug.exceptions import BadRequest, HTTPException, UnsupportedMediaType
 from werkzeug.utils import secure_filename
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 # Allow both `python app.py` / `flask --app app` from backend and package imports.
 if not __package__:
@@ -39,7 +40,12 @@ UPLOADS = ROOT / "uploads"
 UPLOADS.mkdir(exist_ok=True)
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
-app.config["SECRET_KEY"] = os.environ.get("CYBERSHIELD_SECRET_KEY") or "local-development-only-change-me"
+secret_key = os.environ.get("CYBERSHIELD_SECRET_KEY")
+if os.environ.get("RENDER") == "true" and (not secret_key or secret_key == "local-development-only-change-me"):
+    raise RuntimeError("Set a strong CYBERSHIELD_SECRET_KEY in Render before deploying.")
+app.config["SECRET_KEY"] = secret_key or "local-development-only-change-me"
+if os.environ.get("RENDER") == "true":
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = os.environ.get("RENDER") == "true"
@@ -149,18 +155,55 @@ def auth_google():
 
 @app.get("/auth/google/callback")
 def auth_google_callback():
-    if request.args.get("state") != session.pop("google_state", None): return error("Invalid Google sign-in state.", 400)
-    code, client_id, client_secret = request.args.get("code"), os.environ.get("GOOGLE_CLIENT_ID"), os.environ.get("GOOGLE_CLIENT_SECRET")
-    if not code or not client_id or not client_secret: return error("Google sign-in is not configured.", 503)
+    # Validate the state token to protect against CSRF attacks
+    if request.args.get("state") != session.pop("google_state", None):
+        return error("Invalid Google sign-in state.", 400)
+    # Extract required parameters
+    code = request.args.get("code")
+    client_id = os.environ.get("GOOGLE_CLIENT_ID")
+    client_secret = os.environ.get("GOOGLE_CLIENT_SECRET")
+    if not code or not client_id or not client_secret:
+        return error("Google sign-in is not configured.", 503)
     try:
-        callback = request.url_root.rstrip("/") + "/auth/google/callback"
-        data = urlencode({"code":code,"client_id":client_id,"client_secret":client_secret,"redirect_uri":callback,"grant_type":"authorization_code"}).encode()
-        token = json.loads(urlopen(UrlRequest("https://oauth2.googleapis.com/token", data=data, headers={"Content-Type":"application/x-www-form-urlencoded"}), timeout=10).read())
-        info = json.loads(urlopen(UrlRequest("https://openidconnect.googleapis.com/v1/userinfo", headers={"Authorization":"Bearer " + token["access_token"]}), timeout=10).read())
-        if not info.get("email_verified") or not info.get("sub") or not info.get("email"): raise ValueError()
-        user = google_account(info["sub"], info["email"], info.get("name", "Google user")); session.clear(); session["user_id"] = user["id"]
+        # Exchange authorization code for access token
+        callback_url = request.url_root.rstrip('/') + '/auth/google/callback'
+        token_payload = urlencode({
+            "code": code,
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "redirect_uri": callback_url,
+            "grant_type": "authorization_code",
+        }).encode()
+        token_req = UrlRequest(
+            "https://oauth2.googleapis.com/token",
+            data=token_payload,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+        token_resp = json.loads(urlopen(token_req, timeout=10).read())
+        access_token = token_resp.get("access_token")
+        if not access_token:
+            raise ValueError("Missing access token in token response")
+        # Retrieve user info using the access token
+        user_req = UrlRequest(
+            "https://openidconnect.googleapis.com/v1/userinfo",
+            headers={"Authorization": f"Bearer {access_token}"},
+        )
+        user_info = json.loads(urlopen(user_req, timeout=10).read())
+        # Basic validation of the received profile
+        if not user_info.get("email_verified") or not user_info.get("sub") or not user_info.get("email"):
+            raise ValueError("Incomplete user info received from Google")
+        # Create or fetch a local user linked to this Google identity
+        user = google_account(
+            user_info["sub"],
+            user_info["email"],
+            user_info.get("name", "Google user"),
+        )
+        session.clear()
+        session["user_id"] = user["id"]
         return redirect("/dashboard")
-    except Exception:
+    except Exception as exc:
+        # Log the exception for debugging purposes
+        app.logger.exception("Google OAuth callback failed")
         return error("Google sign-in could not be completed. Please try again.", 502)
 
 
@@ -567,4 +610,5 @@ def chat_history_api():
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=False, use_reloader=False)
+    # Listen on all interfaces so external browsers can connect
+    app.run(host="0.0.0.0", port=5000, debug=False, use_reloader=False)

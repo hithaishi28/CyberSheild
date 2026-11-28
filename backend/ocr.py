@@ -60,7 +60,10 @@ def extract_text(path):
     language_dir = Path(__file__).resolve().parent / "tessdata"
     config = "--psm 6"
     if all((language_dir / f"{lang}.traineddata").is_file() for lang in ("eng", "hin", "kan")):
-        config += f' --tessdata-dir "{language_dir}"'
+        # pytesseract's Windows argument splitting can pass literal quote
+        # characters in --tessdata-dir. The environment variable preserves
+        # a path containing spaces without shell quoting.
+        os.environ["TESSDATA_PREFIX"] = str(language_dir)
 
     try:
         # Do not request a language pack that isn't present in the running
