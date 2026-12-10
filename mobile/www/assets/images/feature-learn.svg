@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="48%" r="68%">
+      <stop offset="0%" stop-color="#143148"/>
+      <stop offset="65%" stop-color="#0b1326"/>
+      <stop offset="100%" stop-color="#080d1b"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="640" height="420" fill="url(#bg)"/>
+  <!-- Open Academy Cards -->
+  <g transform="translate(115 95)">
+    <rect width="265" height="225" rx="20" fill="#101e38" stroke="#50e1e5" stroke-opacity="0.4" stroke-width="2.5"/>
+    <rect x="28" y="34" width="130" height="14" rx="7" fill="#50e1e5" fill-opacity="0.6"/>
+    <rect x="28" y="64" width="205" height="10" rx="5" fill="#9aa8bd" fill-opacity="0.35"/>
+    <rect x="28" y="86" width="180" height="10" rx="5" fill="#9aa8bd" fill-opacity="0.28"/>
+    <!-- Quiz checkboxes -->
+    <rect x="28" y="122" width="208" height="36" rx="9" fill="#122d3a" stroke="#63e6a5" stroke-width="2"/>
+    <circle cx="48" cy="140" r="9" fill="#63e6a5"/>
+    <path d="M44 140 L47 143 L53 137" stroke="#081321" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="68" y="135" width="135" height="10" rx="5" fill="#63e6a5" fill-opacity="0.55"/>
+    <rect x="28" y="168" width="208" height="32" rx="9" fill="#0d172c" stroke="#659bff" stroke-opacity="0.3"/>
+    <rect x="68" y="180" width="115" height="8" rx="4" fill="#9aa8bd" fill-opacity="0.3"/>
+  </g>
+  <!-- Knowledge Shield Medal -->
+  <g transform="translate(365 110)" filter="url(#glow)">
+    <circle cx="85" cy="85" r="72" fill="#102744" stroke="#63e6a5" stroke-width="3.5"/>
+    <circle cx="85" cy="85" r="54" fill="#63e6a5" fill-opacity="0.12" stroke="#50e1e5" stroke-opacity="0.5" stroke-dasharray="6 6"/>
+    <path d="M85 45 L97 70 L124 74 L104 93 L109 120 L85 107 L61 120 L66 93 L46 74 L73 70 Z" fill="#ffd071" fill-opacity="0.88"/>
+  </g>
+</svg>

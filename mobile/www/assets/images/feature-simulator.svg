@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="68%">
+      <stop offset="0%" stop-color="#19284f"/>
+      <stop offset="65%" stop-color="#0b1326"/>
+      <stop offset="100%" stop-color="#080d1b"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="640" height="420" fill="url(#bg)"/>
+  <!-- Branching paths -->
+  <path d="M110 210 H245 C280 210 290 120 340 120 H495" stroke="#63e6a5" stroke-width="4" stroke-linecap="round" filter="url(#glow)"/>
+  <path d="M245 210 H495" stroke="#50e1e5" stroke-opacity="0.45" stroke-width="3" stroke-dasharray="8 8"/>
+  <path d="M245 210 C280 210 290 300 340 300 H495" stroke="#ff6b83" stroke-width="3.5" stroke-opacity="0.7" stroke-linecap="round"/>
+  <!-- Start node -->
+  <g transform="translate(65 170)">
+    <rect width="80" height="80" rx="18" fill="#12213d" stroke="#50e1e5" stroke-width="2.5"/>
+    <circle cx="40" cy="40" r="18" fill="#50e1e5" fill-opacity="0.2" stroke="#50e1e5" stroke-width="2"/>
+    <circle cx="40" cy="40" r="6" fill="#50e1e5"/>
+  </g>
+  <!-- Safe path card -->
+  <g transform="translate(350 76)">
+    <rect width="205" height="86" rx="14" fill="#112a36" stroke="#63e6a5" stroke-width="2.5"/>
+    <circle cx="38" cy="43" r="18" fill="#63e6a5" fill-opacity="0.22"/>
+    <path d="M29 43 L36 50 L49 36" stroke="#63e6a5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="70" y="28" width="110" height="10" rx="5" fill="#63e6a5" fill-opacity="0.55"/>
+    <rect x="70" y="48" width="78" height="8" rx="4" fill="#9aa8bd" fill-opacity="0.35"/>
+  </g>
+  <!-- Middle neutral card -->
+  <g transform="translate(350 176)">
+    <rect width="205" height="68" rx="12" fill="#121e38" stroke="#659bff" stroke-opacity="0.45" stroke-width="2"/>
+    <rect x="24" y="22" width="120" height="9" rx="4.5" fill="#659bff" fill-opacity="0.4"/>
+    <rect x="24" y="40" width="85" height="8" rx="4" fill="#9aa8bd" fill-opacity="0.28"/>
+  </g>
+  <!-- Risk path card -->
+  <g transform="translate(350 258)">
+    <rect width="205" height="86" rx="14" fill="#231628" stroke="#ff6b83" stroke-width="2.2"/>
+    <circle cx="38" cy="43" r="18" fill="#ff6b83" fill-opacity="0.2"/>
+    <path d="M31 36 L45 50 M45 36 L31 50" stroke="#ff6b83" stroke-width="4" stroke-linecap="round"/>
+    <rect x="70" y="28" width="110" height="10" rx="5" fill="#ff6b83" fill-opacity="0.45"/>
+    <rect x="70" y="48" width="78" height="8" rx="4" fill="#9aa8bd" fill-opacity="0.3"/>
+  </g>
+</svg>

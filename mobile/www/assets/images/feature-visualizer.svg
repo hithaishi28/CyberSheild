@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="68%">
+      <stop offset="0%" stop-color="#142b4d"/>
+      <stop offset="65%" stop-color="#0b1326"/>
+      <stop offset="100%" stop-color="#080d1b"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="640" height="420" fill="url(#bg)"/>
+  <!-- Connected attack nodes -->
+  <line x1="92" y1="210" x2="210" y2="210" stroke="#50e1e5" stroke-width="3"/>
+  <line x1="210" y1="210" x2="320" y2="210" stroke="#ffd071" stroke-width="3"/>
+  <line x1="320" y1="210" x2="435" y2="210" stroke="#ff6b83" stroke-width="3" stroke-dasharray="7 7" opacity="0.6"/>
+  <line x1="435" y1="210" x2="548" y2="210" stroke="#ff6b83" stroke-width="3" stroke-dasharray="7 7" opacity="0.4"/>
+  <!-- Nodes -->
+  <circle cx="92" cy="210" r="28" fill="#112642" stroke="#50e1e5" stroke-width="3"/>
+  <circle cx="92" cy="210" r="9" fill="#50e1e5"/>
+  <circle cx="210" cy="210" r="28" fill="#132440" stroke="#659bff" stroke-width="3"/>
+  <circle cx="210" cy="210" r="9" fill="#659bff"/>
+  <circle cx="435" cy="210" r="26" fill="#23172b" stroke="#ff6b83" stroke-opacity="0.7" stroke-width="2.5"/>
+  <circle cx="548" cy="210" r="26" fill="#23172b" stroke="#ff6b83" stroke-opacity="0.45" stroke-width="2.5"/>
+  <!-- Shield breaking the chain at node 3 -->
+  <g transform="translate(262 115)" filter="url(#glow)">
+    <path d="M58 6 L110 26 V74 C110 112 85 138 58 152 C31 138 6 112 6 74 V26 Z" fill="#102b47" stroke="#50e1e5" stroke-width="3.5"/>
+    <path d="M39 78 L53 92 L79 62" stroke="#63e6a5" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- Top telemetry cards -->
+  <rect x="64" y="68" width="150" height="50" rx="10" fill="#101d35" stroke="#50e1e5" stroke-opacity="0.3"/>
+  <rect x="82" y="85" width="95" height="8" rx="4" fill="#50e1e5" fill-opacity="0.55"/>
+  <rect x="82" y="100" width="64" height="6" rx="3" fill="#9aa8bd" fill-opacity="0.35"/>
+  <rect x="424" y="295" width="150" height="50" rx="10" fill="#1d182d" stroke="#ff6b83" stroke-opacity="0.35"/>
+  <rect x="442" y="312" width="95" height="8" rx="4" fill="#ff6b83" fill-opacity="0.45"/>
+  <rect x="442" y="327" width="64" height="6" rx="3" fill="#9aa8bd" fill-opacity="0.3"/>
+</svg>

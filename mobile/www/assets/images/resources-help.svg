@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="48%" r="68%">
+      <stop offset="0%" stop-color="#172c4e"/>
+      <stop offset="65%" stop-color="#0b1326"/>
+      <stop offset="100%" stop-color="#080d1b"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="11" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="640" height="420" fill="url(#bg)"/>
+  <circle cx="320" cy="210" r="145" stroke="#50e1e5" stroke-opacity="0.16" stroke-width="2"/>
+  <circle cx="320" cy="210" r="105" stroke="#ffd071" stroke-opacity="0.2" stroke-dasharray="8 6" stroke-width="2"/>
+  <g transform="translate(226 98)" filter="url(#glow)">
+    <path d="M94 8 L178 40 V112 C178 168 138 206 94 226 C50 206 10 168 10 112 V40 Z" fill="#102744" stroke="#50e1e5" stroke-width="4"/>
+    <path d="M94 64 V142 M55 103 H133" stroke="#63e6a5" stroke-width="16" stroke-linecap="round"/>
+  </g>
+</svg>
