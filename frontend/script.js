@@ -139,6 +139,9 @@ if ($('#analyzeText')) {
 
   const msgEl = $('#message');
   const countEl = $('#messageChars');
+  if (msgEl && new URLSearchParams(location.search).has('context')) {
+    try { const context=JSON.parse(localStorage.getItem('cyberShieldScenarioContext')||'null'); if(context?.description) { msgEl.value=context.description; if(countEl) countEl.textContent=`${msgEl.value.length} / 10,000`; } } catch (_) {}
+  }
   const syncCount = () => {
     if (countEl && msgEl) countEl.textContent = `${msgEl.value.length} / 10,000`;
   };
@@ -279,17 +282,19 @@ if ($('#analyzeText')) {
 if ($('#simulatorUI')) {
   let scenarios = [];
   let completedMap = {};
-  let sim = { scenario: null, index: 0, score: 0, answered: false, complete: false, selected: null, saved: false };
+  let sim = { scenario: null, index: 0, score: 0, answered: false, complete: false, selected: null, saved: false, attempt_id:null };
+  let scenarioQuery = '', scenarioCategory = 'All', scenarioDifficulty = 'All';
 
   async function loadSimulator() {
     try {
       const [scenData, dashData] = await Promise.all([api('/simulator/scenarios'), api('/dashboard')]);
       scenarios = scenData;
+      const reportCategory=$('#scamReportForm [name="category"]');
+      if(reportCategory){const categories=[...new Set(scenarios.map(s=>s.category))];reportCategory.innerHTML='<option>Other</option>'+categories.map(c=>`<option>${esc(c)}</option>`).join('');}
       completedMap = dashData.completed_scenarios || {};
       const badge = $('#simProgressBadge');
       if (badge) {
-        const doneCount = Object.keys(completedMap).length;
-        badge.textContent = `${doneCount} / ${scenarios.length} scenarios practiced · ${dashData.simulator_average || 0}% avg safe choices`;
+        badge.textContent = `${dashData.scenarios_attempted || 0} attempts · ${dashData.scenarios_completed || 0} completed · ${dashData.simulator_average || 0}% avg safe choices`;
       }
       const requested = new URLSearchParams(location.search).get('scenario');
       if (requested) {
@@ -307,12 +312,20 @@ if ($('#simulatorUI')) {
     if (!sim.scenario) {
       root.innerHTML = `
         <div class="sim-title">
-          <h3>Choose an incident scenario</h3>
+          <h3>Explore scenarios</h3>
           <span>${scenarios.length} SCENARIOS</span>
         </div>
         <p class="sim-prompt" style="margin:10px 0 4px">Select any scenario below to practice recognizing pressure tactics and making safer choices.</p>
+        <div class="scenario-tools">
+          <input id="scenarioSearch" type="search" placeholder="Search scenarios" aria-label="Search scenarios" value="${esc(scenarioQuery)}">
+          <select id="scenarioCategory" aria-label="Filter scenario category"><option>All</option>${[...new Set(scenarios.map(s=>s.category))].sort().map(c=>`<option ${scenarioCategory===c?'selected':''}>${esc(c)}</option>`).join('')}</select>
+          <select id="scenarioDifficulty" aria-label="Choose difficulty"><option>All</option>${['Beginner','Intermediate','Advanced'].map(c=>`<option ${scenarioDifficulty===c?'selected':''}>${c}</option>`).join('')}</select>
+        </div>
+        <details class="custom-practice"><summary>Describe your situation · generate a personalized practice scenario</summary>
+          <form id="customScenarioForm"><p>Do not include passwords, OTPs, PINs, bank details, or private identifiers.</p><textarea name="description" maxlength="2000" required placeholder="Example: I received a message claiming my bank account will be blocked unless I update KYC."></textarea><div class="scenario-tools"><label>Difficulty <select name="difficulty"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label><button class="btn primary" type="submit">Generate practice scenario</button></div><div id="customScenarioStatus" role="status"></div></form>
+        </details>
         <div class="sim-card-grid">
-          ${scenarios.map(s => {
+          ${scenarios.filter(s=>(scenarioCategory==='All'||s.category===scenarioCategory)&&(scenarioDifficulty==='All'||s.difficulty===scenarioDifficulty)&&(!scenarioQuery||(s.title+' '+s.category+' '+s.summary).toLowerCase().includes(scenarioQuery.toLowerCase()))).map(s => {
             const stat = completedMap[s.id];
             return `
               <button type="button" class="sim-scenario-card scenario-start" data-id="${s.id}">
@@ -334,9 +347,19 @@ if ($('#simulatorUI')) {
         </div>
       `;
       $$('.scenario-start', root).forEach(b => b.onclick = () => {
-        sim = { scenario: scenarios.find(s => s.id === b.dataset.id), index: 0, score: 0, answered: false, complete: false, selected: null, saved: false };
+        const selectedScenario=scenarios.find(s => s.id === b.dataset.id);
+        sim = { scenario: scenarioDifficulty==='All'?selectedScenario:{...selectedScenario,difficulty:scenarioDifficulty}, index: 0, score: 0, answered: false, complete: false, selected: null, saved: false, attempt_id:null };
+        localStorage.setItem('cyberShieldScenarioContext',JSON.stringify({description:sim.scenario.summary,category:sim.scenario.category}));
+        api('/simulator/attempt',json({scenario:sim.scenario.id,difficulty:sim.scenario.difficulty||'Beginner'})).then(x=>sim.attempt_id=x.attempt_id).catch(err=>toast(err.message));
         renderSimulator();
       });
+      $('#scenarioSearch').oninput = e => { scenarioQuery=e.target.value; renderSimulator(); const field=$('#scenarioSearch'); field.focus(); field.setSelectionRange(field.value.length,field.value.length); };
+      $('#scenarioCategory').onchange = e => { scenarioCategory=e.target.value; renderSimulator(); };
+      $('#scenarioDifficulty').onchange = e => { scenarioDifficulty=e.target.value; renderSimulator(); };
+      $('#customScenarioForm').onsubmit = async e => { e.preventDefault(); const form=e.currentTarget; const status=$('#customScenarioStatus'); const button=form.querySelector('button'); busy(button,true,'Generating'); try { const result=await api('/simulator/generate',json({description:form.description.value,difficulty:form.difficulty.value})); sim={scenario:result.scenario,index:0,score:0,answered:false,complete:false,selected:null,saved:false,attempt_id:null}; const attempt=await api('/simulator/attempt',json({scenario:sim.scenario.id,difficulty:sim.scenario.difficulty}));sim.attempt_id=attempt.attempt_id; status.textContent=`${result.source}. ${result.notice}`; localStorage.setItem('cyberShieldScenarioContext',JSON.stringify({description:result.safe_context,category:sim.scenario.category})); renderSimulator(); } catch(err) { status.textContent=err.message; } finally { busy(button,false); } };
+      if (new URLSearchParams(location.search).has('custom')) {
+        try { const context=JSON.parse(localStorage.getItem('cyberShieldScenarioContext')||'null'); if(context?.description) $('#customScenarioForm [name="description"]').value=context.description; } catch (_) {}
+      }
       return;
     }
 
@@ -344,6 +367,7 @@ if ($('#simulatorUI')) {
     if (sim.complete) {
       const pct = Math.round(sim.score / s.steps.length * 100);
       const color = pct >= 67 ? 'var(--green)' : 'var(--amber)';
+      const recommendation = pct === 100 ? 'You consistently chose safe responses. Keep verifying unexpected requests independently and protect authentication codes.' : pct >= 67 ? 'You recognized several warning signs. Review the decisions you missed and pause before sharing information or approving a payment.' : 'Practice spotting urgency, secrecy, and requests for codes or money. Verify through an official channel before acting.';
       root.innerHTML = `
         <div class="sim-title"><h3>${esc(s.title)} — Complete</h3><span>LEARNING SUMMARY</span></div>
         <div class="result-header" style="margin:22px 0">
@@ -354,17 +378,22 @@ if ($('#simulatorUI')) {
             <span>Saved to your local SQLite dashboard</span>
           </div>
         </div>
-        <p class="sim-prompt">Remember: pause, ignore urgency or secrecy demands, keep OTPs private, and verify independently through an official channel.</p>
+        <p class="sim-prompt">${esc(recommendation)}</p>
         <div class="btn-row">
           <button class="btn primary" id="simAgain">Restart scenario ↺</button>
           <button class="btn ghost" id="simOther">Choose another scenario</button>
+          <a class="btn ghost" href="/visualizer?type=${encodeURIComponent(s.id)}">Explore attack chain</a>
+          <a class="btn ghost" href="/detector?context=1">Analyze suspicious message</a>
+          <a class="btn ghost" href="/learn">Learn how to stay safe</a>
+          <button class="btn ghost" id="askScenarioAi">Ask CyberShield AI</button>
           <a class="btn ghost" href="/dashboard">View Dashboard ↗</a>
         </div>
       `;
-      $('#simAgain').onclick = () => { sim.index = 0; sim.score = 0; sim.answered = false; sim.complete = false; sim.selected = null; sim.saved = false; renderSimulator(); };
+      $('#simAgain').onclick = async () => { sim.index = 0; sim.score = 0; sim.answered = false; sim.complete = false; sim.selected = null; sim.saved = false; sim.attempt_id=null; try{const x=await api('/simulator/attempt',json({scenario:s.id,difficulty:s.difficulty||'Beginner'}));sim.attempt_id=x.attempt_id;}catch(err){toast(err.message);} renderSimulator(); };
+      $('#askScenarioAi').onclick=()=>{window.cyberShieldChatContext={kind:'simulation',scenario:s.title,category:s.category,summary:s.summary};$('#chatToggle')?.click();};
       $('#simOther').onclick = () => { sim.scenario = null; loadSimulator(); };
       if (!sim.saved) {
-        api('/simulator/progress', json({ scenario: s.id, score: pct })).catch(err => toast(err.message));
+        api('/simulator/progress', json({ scenario: s.id, score: pct, attempt_id:sim.attempt_id })).catch(err => toast(err.message));
         sim.saved = true;
       }
       return;
@@ -381,6 +410,7 @@ if ($('#simulatorUI')) {
         </div>
       </div>
       <p class="sim-prompt">${esc(step.prompt)}</p>
+      <p class="fine">${s.difficulty==='Beginner'?'Beginner: look for clear urgency, secrecy, and requests for private information.':s.difficulty==='Advanced'?'Advanced: weigh the sender, channel, requested action, and possible consequences together.':'Intermediate: compare the request with a trusted, independent way to verify it.'}</p>
       <div class="choice-list">
         ${step.options.map((x, i) => `<button class="choice sim-choice ${sim.answered && i === sim.selected ? (x.safe ? 'answer-correct' : 'answer-incorrect') : ''}" data-i="${i}" ${sim.answered ? 'disabled' : ''}>${sim.answered && i === sim.selected ? (x.safe ? '<span class="answer-symbol" aria-label="Correct">✓</span> ' : '<span class="answer-symbol" aria-label="Incorrect">✕</span> ') : ''}${esc(x.text)}</button>`).join('')}
       </div>
@@ -409,17 +439,68 @@ if ($('#simulatorUI')) {
   loadSimulator();
 }
 
+if ($('#scamReportForm')) {
+  $('#scamReportForm').onsubmit = async e => {
+    e.preventDefault(); const form=e.currentTarget; const status=$('#reportStatus'); const button=form.querySelector('button');
+    busy(button,true,'Submitting');
+    try { const data=Object.fromEntries(new FormData(form).entries()); data.anonymous=form.anonymous.checked; await api('/reports',json(data)); status.textContent='Report submitted. This is not an official complaint.'; form.description.value=''; }
+    catch(err) { status.textContent=err.message; } finally { busy(button,false); }
+  };
+}
+
+/* ---------------- ADMIN AGGREGATED ANALYTICS ---------------- */
+if ($('#adminMetrics')) {
+  let adminData = null;
+  let trendMode='daily';
+  const toYmd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const now = new Date(); $('#adminEnd').value=toYmd(now); const monthAgo=new Date(now);monthAgo.setDate(monthAgo.getDate()-30);$('#adminStart').value=toYmd(monthAgo);
+  function applyAdminPeriod(){const value=$('#adminPeriod').value;if(value==='custom')return;const end=new Date();const start=new Date(end);if(value==='today')start.setDate(start.getDate());else start.setDate(start.getDate()-Number(value)+1);$('#adminStart').value=toYmd(start);$('#adminEnd').value=toYmd(end);}
+  const download = (name,content,type) => {const blob=new Blob([content],{type});const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=name;link.click();URL.revokeObjectURL(link.href);};
+  async function refreshAdmin(){
+    const selectedCategory=$('#adminCategory').value;
+    const params=new URLSearchParams();for(const [id,key] of [['adminStart','start'],['adminEnd','end'],['adminCategory','category'],['adminRisk','risk'],['adminActivity','activity']]) if($('#'+id).value)params.set(key,$('#'+id).value);
+    const status=$('#adminStatus');status.textContent='Loading…';
+    try {
+      adminData=await api('/admin/analytics?'+params.toString());
+      const cats=[...new Set(adminData.categories.map(x=>x.category))];$('#adminCategory').innerHTML='<option value="">All categories</option>'+cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');if(cats.includes(selectedCategory))$('#adminCategory').value=selectedCategory;
+      const k=adminData.kpis;const metrics=[['Registered users',k.registered_users],['Active users',k.active_users],['User-submitted reports',k.scam_reports],['Text analyses',k.messages_analyzed],['Screenshot analyses',k.screenshots_analyzed],['Simulations attempted',k.simulations_attempted],['Simulations completed',k.simulations_completed],['Average safe decisions',`${k.average_safe_decision}%`],['Quiz participants',k.quiz_participants],['Average quiz score',`${k.average_quiz_score}%`],['Permission audits',k.permission_audits],['Learning modules accessed',k.learning_modules_accessed],['Top detected category',k.top_detected_category||'No data']];
+      const max=Math.max(1,...adminData.categories.map(x=>x.n));const rmax=Math.max(1,...adminData.risk_distribution.map(x=>x.n));
+      $('#adminMetrics').innerHTML=`<div class="admin-kpi-grid">${metrics.map(([label,value])=>`<article class="panel admin-kpi"><span>${esc(label)}</span><strong>${esc(value)}</strong></article>`).join('')}</div>
+        <div class="admin-chart-grid"><article class="panel chart-card"><h3>Automated detections by category</h3>${adminData.categories.length?adminData.categories.map(x=>`<div class="admin-bar-row"><span>${esc(x.category)}</span><i><b style="width:${Math.max(2,x.n/max*100)}%"></b></i><strong>${x.n}</strong></div>`).join(''):'<p class="empty-state">No analysis records for this period.</p>'}<p class="fine">Rule based awareness indicators; not confirmed incidents.</p></article>
+        <article class="panel chart-card"><h3>Risk indicator distribution</h3>${['Low','Medium','High','Critical'].map(level=>{const row=adminData.risk_distribution.find(x=>x.category===level);const n=row?.n||0;return `<div class="admin-bar-row"><span>${level}</span><i><b class="risk-${level}" style="width:${Math.max(n?2:0,n/rmax*100)}%"></b></i><strong>${n}</strong></div>`}).join('')}<h3 class="admin-subhead">Text vs screenshot analysis</h3><p>Text: ${k.messages_analyzed} · Screenshot: ${k.screenshots_analyzed}</p><h3 class="admin-subhead">User-submitted reports by category</h3>${adminData.reported_categories.length?adminData.reported_categories.map(x=>`<div class="admin-bar-row"><span>${esc(x.category)}</span><i><b style="width:${Math.max(2,x.n/Math.max(1,...adminData.reported_categories.map(y=>y.n))*100)}%"></b></i><strong>${x.n}</strong></div>`).join(''):'<p>No user reports in this period.</p>'}</article>
+        <article class="panel chart-card"><h3>Detection trend · ${trendMode}</h3><div class="scenario-tools"><button class="btn ghost small" data-trend="daily">Daily</button><button class="btn ghost small" data-trend="weekly">Weekly</button><button class="btn ghost small" data-trend="monthly">Monthly</button></div>${(()=>{const rows=trendMode==='daily'?adminData.trends:trendMode==='weekly'?adminData.weekly_trends:adminData.monthly_trends; if(!rows.length)return '<p class="empty-state">No detection activity in this period.</p>';const maxValue=Math.max(1,...rows.map(x=>x.reports));const points=rows.map((x,i)=>`${rows.length===1?300:30+i*540/(rows.length-1)},${130-x.reports/maxValue*110}`).join(' ');return `<p class="fine">Automated analysis indicators recorded in this period.</p><svg viewBox="0 0 600 160" role="img" aria-label="${trendMode} scam detection indicator trend"><polyline fill="none" stroke="var(--cyan)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" points="${points}"/>${rows.map((x,i)=>{const px=rows.length===1?300:30+i*540/(rows.length-1),py=130-x.reports/maxValue*110;return `<circle cx="${px}" cy="${py}" r="4" fill="var(--blue)"/>`}).join('')}</svg><div class="admin-trend-labels"><span>${esc(rows[0].day||rows[0].week||rows[0].month)}</span><span>${esc(rows[rows.length-1].day||rows[rows.length-1].week||rows[rows.length-1].month)}</span></div>`})()}</article>
+        <article class="panel chart-card"><h3>Learning and practice</h3><p>Quiz participants: ${k.quiz_participants}</p><div class="riskbar"><i style="width:${k.average_quiz_score}%"></i></div><p>Average quiz score: ${k.average_quiz_score}%</p><p>Simulation completion count: ${k.simulations_completed} of ${k.simulations_attempted} attempts</p><div class="riskbar"><i style="width:${k.average_safe_decision}%"></i></div><p>Average safe decisions: ${k.average_safe_decision}%</p><h3 class="admin-subhead">Most attempted and challenging scenarios</h3>${adminData.scenario_performance.length?adminData.scenario_performance.slice(0,8).map(x=>`<div class="admin-bar-row"><span>${esc(x.scenario)}</span><i><b style="width:${Math.max(2,(x.avg_safe_score||0))}%"></b></i><strong>${x.avg_safe_score||0}%</strong></div>`).join(''):'<p>No completed simulation data.</p>'}<h3 class="admin-subhead">Frequently detected warning signs</h3>${adminData.warning_signs.length?adminData.warning_signs.map(x=>`<div class="admin-bar-row"><span>${esc(x.name)}</span><i><b style="width:${Math.max(2,x.count/Math.max(1,...adminData.warning_signs.map(a=>a.count))*100)}%"></b></i><strong>${x.count}</strong></div>`).join(''):'<p>No warning signal data.</p>'}</article></div>
+        ${adminData.empty?'<div class="panel empty-state">No activity is recorded for this date range. Metrics show actual database records only.</div>':''}`;
+      $('#adminReports').innerHTML=adminData.reports.length?adminData.reports.map(r=>`<tr><td>${esc(r.category)}</td><td>${esc(r.channel)}</td><td>${esc(r.incident_date||'Not provided')}</td><td>${esc(r.description)}</td></tr>`).join(''):'<tr><td colspan="4">No user-submitted reports for this period.</td></tr>';
+      $('#adminReportTrend').innerHTML=adminData.report_trends.length?adminData.report_trends.map(x=>`<div class="admin-bar-row"><span>${esc(x.day)}</span><i><b style="width:${Math.max(2,x.reports/Math.max(1,...adminData.report_trends.map(t=>t.reports))*100)}%"></b></i><strong>${x.reports}</strong></div>`).join(''):'<p class="empty-state">No submitted reports in this date range.</p>';
+      $('#adminActivityRows').innerHTML=adminData.recent_activity.length?adminData.recent_activity.map(r=>`<tr><td>${esc(r.kind)}</td><td>${esc(r.scam_category||'Unclassified')}</td><td>${esc(r.category)} · ${r.score}/100</td><td>${esc(r.created_at)}</td></tr>`).join(''):'<tr><td colspan="4">No automated analysis activity for this period.</td></tr>';
+      $('#adminConcepts').innerHTML=adminData.misunderstood_concepts.length?adminData.misunderstood_concepts.map(x=>`<div class="admin-bar-row"><span>${esc(x.topic)}</span><i><b style="width:${Math.max(2,x.misses/Math.max(1,...adminData.misunderstood_concepts.map(c=>c.misses))*100)}%"></b></i><strong>${x.misses}</strong></div>`).join(''):'<p class="empty-state">No quiz response detail is recorded for this period yet.</p>';
+      $$('[data-trend]').forEach(b=>b.onclick=()=>{trendMode=b.dataset.trend;refreshAdmin();});
+      status.textContent=`Updated ${new Date().toLocaleTimeString()}`;
+    } catch(e){status.textContent=e.message;$('#adminMetrics').innerHTML=`<div class="panel empty-state">Analytics unavailable: ${esc(e.message)}</div>`;}
+  }
+  $('#adminRefresh').onclick=refreshAdmin;$('#adminCategory').onchange=refreshAdmin;$('#adminRisk').onchange=refreshAdmin;$('#adminActivity').onchange=refreshAdmin;$('#adminPeriod').onchange=()=>{applyAdminPeriod();refreshAdmin();};$('#adminStart').onchange=()=>{$('#adminPeriod').value='custom';};$('#adminEnd').onchange=()=>{$('#adminPeriod').value='custom';};
+  $('#adminJson').onclick=()=>{if(adminData)download('cybershield-analytics.json',JSON.stringify(adminData,null,2),'application/json');};
+  $('#adminCsv').onclick=()=>{if(!adminData)return;const rows=[['KPI','Value'],...Object.entries(adminData.kpis),[],['Automated category','count'],...adminData.categories.map(x=>[x.category,x.n]),[],['User-submitted report category','count'],...adminData.reported_categories.map(x=>[x.category,x.n]),[],['Risk indicator','count'],...adminData.risk_distribution.map(x=>[x.category,x.n]),[],['Daily detection date','detections'],...adminData.trends.map(x=>[x.day,x.reports]),[],['Daily report date','user reports'],...adminData.report_trends.map(x=>[x.day,x.reports]),[],['Weekly period','detections'],...adminData.weekly_trends.map(x=>[x.week,x.reports]),[],['Monthly period','detections'],...adminData.monthly_trends.map(x=>[x.month,x.reports]),[],['Warning signal','count'],...adminData.warning_signs.map(x=>[x.name,x.count]),[],['Scenario','attempts','average safe score'],...adminData.scenario_performance.map(x=>[x.scenario,x.attempts,x.avg_safe_score])];download('cybershield-analytics.csv',rows.map(r=>r.map(v=>`"${String(v??'').replaceAll('"','""')}"`).join(',')).join('\r\n'),'text/csv');};
+  refreshAdmin();
+}
+
 /* ---------------- ATTACK CHAIN VISUALIZER PAGE ---------------- */
 if ($('#chainNodes')) {
   let chain = [];
   let chainIndex = 0;
+  let chainContext = '';
+  let currentRiskStage = null;
 
   async function loadChain() {
     const type = $('#chainType').value;
     $$('.pill-tab[data-chain]').forEach(p => p.classList.toggle('active', p.dataset.chain === type));
     try {
-      chain = await api(`/attack-chain?type=${type}`);
+      chain = await api(`/attack-chain?type=${encodeURIComponent(type)}`);
       chainIndex = 0;
+      currentRiskStage = null;
+      chainContext = $('#chainType').selectedOptions[0]?.textContent || type;
+      $('#chainAssessment').textContent = '';
       renderChain();
     } catch (e) {
       $('#chainDetail').textContent = e.message;
@@ -440,7 +521,7 @@ if ($('#chainNodes')) {
     $('#chainProgress').textContent = `STAGE ${chainIndex + 1} / ${chain.length}`;
     $('#chainPrev').disabled = chainIndex === 0;
     $('#chainNext').disabled = chainIndex === chain.length - 1;
-    const riskClass = x.risk_level === 'Critical' || x.risk_level === 'High' ? 'High' : x.risk_level === 'Medium' ? 'Medium' : 'Low';
+    const riskClass = x.risk_level === 'Critical' ? 'Critical' : x.risk_level === 'High' ? 'High' : x.risk_level === 'Medium' ? 'Medium' : 'Low';
     $('#chainDetail').innerHTML = `
       <div class="chain-detail-head">
         <h3>Stage ${chainIndex + 1}: ${esc(x.title)}</h3>
@@ -448,23 +529,44 @@ if ($('#chainNodes')) {
       </div>
       <p style="color:#d6e2f5;margin:0 0 10px">${esc(x.explanation)}</p>
       ${x.example ? `<div class="chain-example">Example tactic: ${esc(x.example)}</div>` : ''}
+      ${currentRiskStage===chainIndex+1 ? '<div class="chain-current-risk">Possible current risk stage · educational estimate, not a confirmed diagnosis.</div>' : ''}
       <div class="chain-split">
         <div class="chain-box warn"><b>Warning sign:</b><br>${esc(x.warning)}</div>
-        <div class="chain-box safe"><b>Prevention checkpoint:</b><br>${esc(x.prevention)}</div>
+        <div class="chain-box safe"><b>Green · Prevention checkpoint:</b><br>${esc(x.checkpoint || x.prevention)}</div>
+        ${x.avoid ? `<div class="chain-box warn"><b>What to avoid:</b><br>${esc(x.avoid)}</div>` : ''}
+        ${x.safe_next_steps ? `<div class="chain-box safe"><b>Safe next steps:</b><br>${esc(x.safe_next_steps)}</div>` : ''}
       </div>
     `;
+    $('#practiceChain').href = `/simulator?scenario=${encodeURIComponent($('#chainType').value)}`;
+    $('#analyzeMessageLink').href = `/detector?context=1`;
   }
 
-  const requestedType = new URLSearchParams(location.search).get('type');
-  if (requestedType && ['phishing', 'kyc', 'arrest'].includes(requestedType)) {
-    $('#chainType').value = requestedType;
+  async function fillCategories() {
+    try {
+      const scenarios=await api('/simulator/scenarios');
+      const select=$('#chainType');
+      for (const s of scenarios) if (![...select.options].some(o=>o.value===s.id)) select.add(new Option(`${s.title} · ${s.category}`,s.id));
+      const requestedType=new URLSearchParams(location.search).get('type');
+      if(requestedType && [...select.options].some(o=>o.value===requestedType)) select.value=requestedType;
+      $('#chainSearch').oninput=e=>{const q=e.target.value.toLowerCase();for(const option of select.options) option.hidden=!!q&&!option.textContent.toLowerCase().includes(q);};
+    } catch (_) { /* The three legacy chains remain available offline. */ }
   }
+
   $$('.pill-tab[data-chain]').forEach(p => p.onclick = () => { $('#chainType').value = p.dataset.chain; loadChain(); });
   $('#chainType').onchange = loadChain;
+  $('#analyzeChain').onclick = async e => {
+    const input=$('#chainDescription').value.trim(); if(!input){$('#chainAssessment').textContent='Describe a situation to build a custom chain.';return;}
+    busy(e.currentTarget,true,'Analyzing');
+    try { const result=await api('/attack-chain/analyze',json({description:input})); chain=result.chain;chainIndex=0;currentRiskStage=result.current_risk_stage;chainContext=result.safe_context;$('#chainAssessment').textContent=`${result.category} · ${result.assessment} · ${result.source}${currentRiskStage ? ` · Possible current stage ${currentRiskStage} of 6` : ''}`; renderChain(); if(result.immediate_actions?.length) $('#chainAssessment').textContent += ` · Immediate steps: ${result.immediate_actions.join(' ')}`; window.cyberShieldChatContext={kind:'incident_assessment',description:result.safe_context,category:result.category,assessment:result.assessment};
+      $('#practiceChain').href='/simulator?custom=1'; localStorage.setItem('cyberShieldScenarioContext',JSON.stringify({description:result.safe_context,category:result.category}));
+    } catch(err){$('#chainAssessment').textContent=err.message;} finally{busy(e.currentTarget,false);}
+  };
+  $('#clearChainInput').onclick=()=>{$('#chainDescription').value='';$('#chainAssessment').textContent='';loadChain();};
+  $('#askChainAi').onclick=()=>{window.cyberShieldChatContext={kind:'attack_chain',scenario:chainContext,stage:chain[chainIndex]?.title};$('#chatToggle')?.click();};
   $('#chainPrev').onclick = () => { chainIndex = Math.max(0, chainIndex - 1); renderChain(); };
   $('#chainNext').onclick = () => { chainIndex = Math.min(chain.length - 1, chainIndex + 1); renderChain(); };
   $('#chainReset').onclick = () => { chainIndex = 0; renderChain(); };
-  loadChain();
+  fillCategories().then(()=>loadChain());
 }
 
 /* ---------------- PERMISSION MAPPER PAGE ---------------- */
@@ -721,6 +823,7 @@ if ($('#dashboardContent')) {
         <div class="kpi-grid">
           <div class="dash-card"><strong>${d.messages}</strong><span>Messages analyzed</span></div>
           <div class="dash-card"><strong>${d.screenshots}</strong><span>Screenshots OCR</span></div>
+          <div class="dash-card"><strong>${d.scenarios_attempted || 0}</strong><span>Scenarios attempted</span></div>
           <div class="dash-card"><strong>${d.scenarios}</strong><span>Scenarios completed</span></div>
           <div class="dash-card"><strong>${d.quiz_average}%</strong><span>Quiz avg (${d.quizzes})</span></div>
           <div class="dash-card"><strong>${d.permission_reviews || 0}</strong><span>Permission audits</span></div>

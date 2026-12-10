@@ -898,6 +898,50 @@ footer { border-top: 1px solid var(--line); padding: 26px 0; background: #080d18
   }
 }
 
+/* Scenario discovery, community reporting and admin analytics additions. */
+.scenario-tools { display:flex; flex-wrap:wrap; gap:12px; align-items:end; margin:14px 0; }
+.scenario-tools input, .scenario-tools select, .custom-practice textarea,
+.custom-chain-tools input, .custom-chain-tools textarea, .report-form input,
+.report-form select, .report-form textarea, .admin-filters input, .admin-filters select {
+  width:100%; border:1px solid var(--line); border-radius:10px; padding:11px 12px;
+  background:var(--panel); color:var(--text); font:inherit;
+}
+.scenario-tools > input { flex:1 1 220px; }
+.scenario-tools > select { flex:1 1 180px; }
+.custom-practice { margin:16px 0; padding:16px; border:1px solid var(--line); border-radius:14px; background:rgba(38,180,200,.045); }
+.custom-practice summary { color:var(--cyan); font-weight:700; cursor:pointer; }
+.custom-practice textarea, .custom-chain-tools textarea, .report-form textarea { min-height:95px; resize:vertical; }
+.custom-practice p, .report-panel p, .admin-reports p { color:var(--muted); }
+.report-panel { margin-top:20px; }
+.report-form { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.report-form label, .admin-filters label, .custom-chain-tools label { display:grid; gap:7px; }
+.report-form .report-description { grid-column:1/-1; }
+.report-form .checkline { display:flex; align-items:center; gap:9px; grid-column:1/-1; }
+.report-form .checkline input { width:auto; }
+.admin-filters { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin-bottom:20px; }
+.admin-filters label { flex:1 1 145px; }
+.admin-filters button { min-height:44px; }
+.admin-kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
+.admin-kpi { display:grid; gap:10px; min-height:96px; }
+.admin-kpi span { color:var(--muted); font-size:13px; }
+.admin-kpi strong { color:var(--cyan); font-size:25px; overflow-wrap:anywhere; }
+.admin-chart-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.admin-chart-grid .chart-card { min-width:0; }
+.admin-bar-row { display:grid; grid-template-columns:minmax(90px,1fr) minmax(70px,2fr) 35px; align-items:center; gap:10px; margin:9px 0; font-size:13px; }
+.admin-bar-row span { overflow-wrap:anywhere; }
+.admin-bar-row i { height:10px; background:rgba(130,155,190,.18); border-radius:999px; overflow:hidden; }
+.admin-bar-row i b { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--cyan),var(--blue)); }
+.admin-bar-row i b.risk-Low { background:#39c47a; }.admin-bar-row i b.risk-Medium { background:#e6c34d; }.admin-bar-row i b.risk-High { background:#f08a42; }.admin-bar-row i b.risk-Critical { background:#e64f63; }
+.admin-subhead { margin-top:24px!important; }
+.admin-reports { margin-top:18px; overflow:hidden; }
+.table-wrap { width:100%; overflow-x:auto; }
+.table-wrap table { width:100%; border-collapse:collapse; text-align:left; }
+.table-wrap th,.table-wrap td { padding:11px; border-bottom:1px solid var(--line); vertical-align:top; }
+.table-wrap td:last-child { min-width:240px; }
+.chain-current-risk { padding:12px 14px; border-radius:10px; margin:12px 0; color:#ffced3; background:rgba(207,54,75,.18); border:1px solid rgba(207,54,75,.55); }
+.risk-Critical { color:#ff6c7b; }
+@media(max-width:720px) { .report-form,.admin-chart-grid { grid-template-columns:1fr; }.report-form .report-description,.report-form .checkline { grid-column:auto; }.admin-kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
 /* Light surfaces need their own foregrounds; many original cards used fixed dark fills. */
 [data-theme="light"] .eyebrow { color:#056879; }
 [data-theme="light"] .hero-note { color:#465e78; }

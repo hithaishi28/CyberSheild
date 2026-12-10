@@ -108,18 +108,30 @@ def test_vision_service_missing_reports_error_and_removes_upload(client, monkeyp
     assert not list((Path(__file__).resolve().parents[2] / "uploads").glob("vision_*"))
 
 
-def test_simulator_scenarios_progress_and_persistence(client):
+def test_simulator_scenarios_progress_and_persistence(client, monkeypatch):
+    from backend import app as app_module
+    monkeypatch.setattr(app_module, "ai_scenario", lambda *args, **kwargs: None)
+    monkeypatch.setattr(app_module, "ai_chain", lambda *args, **kwargs: None)
     scenarios = client.get("/api/simulator/scenarios").get_json()
-    assert len(scenarios) == 4
-    assert {s["id"] for s in scenarios} == {"kyc", "arrest", "whatsapp", "app"}
+    assert len(scenarios) >= 25
+    assert {"kyc", "arrest", "whatsapp", "app"}.issubset({s["id"] for s in scenarios})
     assert all(len(s["steps"]) == 3 and all(any(o["safe"] for o in step["options"]) for step in s["steps"]) for s in scenarios)
     for scenario in scenarios:
         assert client.post("/api/simulator/progress", json={"scenario": scenario["id"], "score": 100}).status_code == 200
     assert client.post("/api/simulator/progress", json={"scenario": "bogus", "score": 100}).status_code == 400
-    assert client.get("/api/dashboard").get_json()["scenarios"] == 4
+    assert client.get("/api/dashboard").get_json()["scenarios"] == len(scenarios)
+    generated = client.post("/api/simulator/generate", json={"description":"A bank SMS says my account will be blocked unless I update KYC."})
+    assert generated.status_code == 200
+    custom = generated.get_json()["scenario"]
+    assert len(custom["steps"]) == 3 and custom["id"].startswith("custom-")
+    attempt = client.post("/api/simulator/attempt", json={"scenario":custom["id"],"difficulty":"Beginner"})
+    assert attempt.status_code == 201
+    assert client.post("/api/simulator/progress", json={"scenario":custom["id"],"score":100,"attempt_id":attempt.get_json()["attempt_id"]}).status_code == 200
 
 
-def test_all_attack_chains_and_navigation_data(client):
+def test_all_attack_chains_and_navigation_data(client, monkeypatch):
+    from backend import app as app_module
+    monkeypatch.setattr(app_module, "ai_chain", lambda *args, **kwargs: None)
     for kind in ("phishing", "kyc", "arrest"):
         response = client.get(f"/api/attack-chain?type={kind}")
         assert response.status_code == 200
@@ -127,6 +139,23 @@ def test_all_attack_chains_and_navigation_data(client):
         assert len(stages) == 6
         assert all(stage["title"] and stage["warning"] and stage["prevention"] for stage in stages)
     assert client.get("/api/attack-chain?type=unknown").status_code == 400
+    assert len(client.get("/api/attack-chain?type=upi-fraud").get_json()) == 6
+    custom = client.post("/api/attack-chain/analyze", json={"description":"A caller asks for my bank OTP"})
+    assert custom.status_code == 200 and len(custom.get_json()["chain"]) == 6
+
+
+def test_reports_and_admin_authorization(client, monkeypatch):
+    response=client.post("/api/reports",json={"category":"Other","channel":"SMS","description":"A suspicious message asked me to pay an unexpected fee.","anonymous":True})
+    assert response.status_code == 201
+    assert client.get("/api/admin/analytics").status_code == 403
+    from backend import accounts
+    monkeypatch.setenv("CYBERSHIELD_ADMIN_EMAILS","admin@example.com")
+    accounts.init_accounts()
+    accounts.register("Admin",21,"en","admin@example.com","a secure test password")
+    assert client.post("/api/auth/login",json={"email":"admin@example.com","password":"a secure test password"}).status_code == 200
+    assert client.get("/admin").status_code == 200
+    analytics=client.get("/api/admin/analytics").get_json()
+    assert analytics["kpis"]["scam_reports"] == 1
 
 
 def test_all_permissions_and_invalid_permissions(client):

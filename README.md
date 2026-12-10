@@ -46,14 +46,28 @@ OCR setup is optional for the rest of the app. Without Tesseract, screenshot ana
 ## Try the five tools
 
 1. **Scam detector:** use the English, Hindi, or Kannada example chip, then select Analyze message. To try screenshot OCR, upload a clear screenshot (up to 8 MB) and select Analyze screenshot. Results show extracted text, language, risk indicator, matched signals, reasons, and safe next steps.
-2. **Incident simulator:** select one of the four scenarios, choose a response, read the immediate explanation, and finish to save progress.
-3. **Attack visualizer:** choose phishing, fake KYC, or digital arrest. Use stage nodes or Previous/Next; each stage gives a warning and prevention checkpoint.
+2. **Incident simulator:** search and filter 25 prevention-first scenarios, or describe a situation to get an AI-generated exercise when Groq is configured. Without Groq, a categorized local safety template is used. Attempts and completions are recorded separately.
+3. **Attack visualizer:** choose one of the original chains or any supported incident category. Describe a situation for a personalized six-stage prevention assessment; the local safety template remains available when Groq is unavailable.
 4. **Permission mapper:** select one or more permission cards, then analyze. Individual explanations and a combined awareness indicator appear. The built-in flashlight app checklist is an example.
 5. **Learn and quiz:** expand beginner lessons and answer all four questions for immediate explanations and a saved score.
 
-The dashboard uses actual SQLite records for screenshot/message counts, recent analyses, simulator completions, and quiz results. Example messages and ready-to-run scenarios are included so the application can be demonstrated without external services.
+The personal dashboard uses SQLite records for screenshot/message counts, recent analyses, simulator completions, and quiz results. The separate `/admin` dashboard requires a role granted through `CYBERSHIELD_ADMIN_EMAILS`. Its analytics endpoints check the role on the backend and return aggregated analysis metrics plus redacted report descriptions. Automated detections and user-submitted awareness reports are displayed separately.
 
-Lessons are recorded when opened, and the dashboard shows lesson completion counts and recent activity. Simulator scenarios contain three decisions each, with score and feedback saved on completion. The quiz can be reset and replayed; each submission is stored.
+Lessons are recorded when opened, and the personal dashboard shows lesson completion counts and recent activity. Simulator scenarios contain three decisions each, with score and feedback saved on completion. The quiz can be reset and replayed; each submission is stored.
+
+## Admin setup and analytics
+
+1. Create the intended admin account using the normal signup flow.
+2. Set `CYBERSHIELD_ADMIN_EMAILS` in `backend/.env` locally or in the Render service environment to a comma-separated list of those account emails. The app grants the role from this server-side allowlist at startup and on account creation/sign-in. Do not use the demo account as an administrator.
+3. Restart or redeploy the service. Open `/admin`; ordinary accounts receive HTTP 403. `GET /api/admin/analytics` applies the same server-side role check.
+
+The SQLite change is additive and automatic at startup. Existing rows are retained. New columns on `analyses` record a coarse detected scenario category and warning-signal labels; new tables track simulator attempts, attack-chain interactions, quiz-topic responses, and user-submitted reports. No hand-written migration command is needed. Back up the Render persistent disk before deploying the new app version as a routine operational precaution.
+
+New endpoints: `POST /api/simulator/attempt`, `POST /api/simulator/generate`, `POST /api/attack-chain/analyze`, `POST /api/reports`, and admin-only `GET /api/admin/analytics`. `GET /api/simulator/scenarios` now returns the expanded library. `GET /api/attack-chain?type=<scenario-id>` serves the prevention template for the selected category. Existing dashboard and authentication endpoints remain in place.
+
+Reports are optional and may be submitted anonymously. Stored text is scrubbed for common phone-number, email, OTP, PIN, and credential patterns. Reports to CyberShield do not constitute an official police or government complaint. Do not include sensitive details.
+
+Render deployment uses the existing `render.yaml` service and persistent SQLite disk. Add `CYBERSHIELD_ADMIN_EMAILS` only if an admin is needed; set `GROQ_API_KEY` to enable provider-generated scenarios and chains. `CYBERSHIELD_SECRET_KEY` remains required by the existing deployment config. No additional Python package was introduced.
 
 ## Automated verification
 
@@ -96,9 +110,12 @@ Run chatbot tests using the same `python -m pytest -q` command. Tests mock the G
 - `GET /api/permissions`, `POST /api/permissions/analyze`
 - `GET /api/quiz`, `POST /api/quiz/submit`
 - `POST /api/chat`, `POST /api/chat/reset`
+- `POST /api/simulator/attempt`, `POST /api/simulator/generate`
+- `POST /api/attack-chain/analyze`, `POST /api/reports`
+- Administrator only: `GET /api/admin/analytics`
 
 ## Data and limitations
 
-SQLite data stays local. Chat conversations exist in memory only and are bounded/temporary. Uploaded images are removed after processing; extracted text and assessment metadata remain in local history. The app has no accounts or multi-user separation. Detector language identification and local chatbot fallback are best-effort; explicit language selection is available. Scam rules and fallback guidance are limited, and wording/context can lead to missed signals. A low score never establishes safety. When configured, the chatbot sends conversation messages to Groq for AI responses.
+SQLite data stays on the configured local or Render persistent disk. Chat conversations are bounded. Uploaded images are removed after processing; extracted text is stored in scrubbed form with assessment metadata. The app has user accounts and server-side role checks. Detector language identification and local fallbacks are best-effort; explicit language selection is available. Scam rules and generated guidance are limited, and wording/context can lead to missed signals. A low score never establishes safety. When configured, user descriptions sent to the scenario or chain generator are redacted for common secret patterns and sent to Groq for structured educational output. AI results remain assessments, not confirmed diagnoses.
 
 For suspected financial cyber fraud in India, contact the bank through official channels, preserve evidence, call **1930** promptly, and report at [cybercrime.gov.in](https://cybercrime.gov.in). Other official resources are linked in the app.

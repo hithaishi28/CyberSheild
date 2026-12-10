@@ -7,6 +7,9 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from .database import connection
 
+def _admin_email(email):
+    return email.strip().lower() in {e.strip().lower() for e in os.environ.get("CYBERSHIELD_ADMIN_EMAILS","").split(",") if e.strip()}
+
 
 def init_accounts():
     with connection() as db:
@@ -17,6 +20,7 @@ def init_accounts():
         )""")
         columns = {row["name"] for row in db.execute("PRAGMA table_info(users)")}
         if "google_sub" not in columns: db.execute("ALTER TABLE users ADD COLUMN google_sub TEXT")
+        if "role" not in columns: db.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
         db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL")
         db.execute("""CREATE TABLE IF NOT EXISTS user_activity (
             id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -32,6 +36,10 @@ def init_accounts():
         existing = db.execute("SELECT id FROM users WHERE email = ?", ("demo@cybershield.local",)).fetchone()
         if not existing:
             db.execute("INSERT INTO users(name,age,language,email,password_hash) VALUES(?,?,?,?,?)", ("CyberShield Demo", 21, "en", "demo@cybershield.local", generate_password_hash("CyberShieldDemo2026!")))
+        admin_emails = [e.strip().lower() for e in os.environ.get("CYBERSHIELD_ADMIN_EMAILS", "").split(",") if e.strip()]
+        db.execute("UPDATE users SET role='user'")
+        for email in admin_emails:
+            db.execute("UPDATE users SET role='admin' WHERE email=?", (email,))
 
 
 def save_activity(user_id, kind, payload):
@@ -89,8 +97,8 @@ def register(name, age, language, email, password):
     try:
         with connection() as db:
             cursor = db.execute(
-                "INSERT INTO users(name, age, language, email, password_hash) VALUES (?, ?, ?, ?, ?)",
-                (name.strip(), age, language, email.strip().lower(), generate_password_hash(password)),
+                "INSERT INTO users(name, age, language, email, password_hash, role) VALUES (?, ?, ?, ?, ?, ?)",
+                (name.strip(), age, language, email.strip().lower(), generate_password_hash(password), "admin" if _admin_email(email) else "user"),
             )
             return cursor.lastrowid
     except sqlite3.IntegrityError as exc:
@@ -103,14 +111,15 @@ def authenticate(email, password):
     with connection() as db:
         user = db.execute("SELECT * FROM users WHERE email = ?", (email.strip().lower(),)).fetchone()
     if user and check_password_hash(user["password_hash"], password):
-        return {key: user[key] for key in ("id", "name", "age", "language", "email")}
+        return {key: user[key] for key in ("id", "name", "age", "language", "email", "role")}
     return None
 
 def google_account(subject, email, name):
     with connection() as db:
-        row = db.execute("SELECT id,name,age,language,email FROM users WHERE google_sub=? OR email=?", (subject, email.lower())).fetchone()
+        row = db.execute("SELECT id,name,age,language,email,role FROM users WHERE google_sub=? OR email=?", (subject, email.lower())).fetchone()
         if row:
-            db.execute("UPDATE users SET google_sub=? WHERE id=?", (subject, row["id"]))
+            db.execute("UPDATE users SET google_sub=?,role=? WHERE id=?", (subject,"admin" if _admin_email(email) else "user",row["id"]))
             return dict(row)
-        cursor = db.execute("INSERT INTO users(name,age,language,email,password_hash,google_sub) VALUES(?,?,?,?,?,?)", (name[:100] or "Google user", 18, "en", email.lower(), generate_password_hash(os.urandom(32).hex()), subject))
-        return {"id":cursor.lastrowid,"name":name[:100] or "Google user","age":18,"language":"en","email":email.lower()}
+        role="admin" if _admin_email(email) else "user"
+        cursor = db.execute("INSERT INTO users(name,age,language,email,password_hash,google_sub,role) VALUES(?,?,?,?,?,?,?)", (name[:100] or "Google user", 18, "en", email.lower(), generate_password_hash(os.urandom(32).hex()), subject, role))
+        return {"id":cursor.lastrowid,"name":name[:100] or "Google user","age":18,"language":"en","email":email.lower(),"role":role}

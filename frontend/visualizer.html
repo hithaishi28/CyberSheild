@@ -48,9 +48,7 @@
         </div>
         <label class="sr-label">Scenario
           <select id="chainType">
-            <option value="phishing">Phishing</option>
-            <option value="kyc">Fake KYC</option>
-            <option value="arrest">Digital arrest</option>
+            <option value="phishing">Phishing</option><option value="kyc">Fake KYC</option><option value="arrest">Digital arrest</option>
           </select>
         </label>
         <div class="chain-nav">
@@ -60,12 +58,22 @@
         </div>
       </div>
 
+      <div class="custom-chain-tools">
+        <label>Search incident category <input id="chainSearch" type="search" placeholder="Filter categories"></label>
+        <label>Describe a real or hypothetical situation<textarea id="chainDescription" maxlength="2000" placeholder="Do not include passwords, OTPs, PINs, bank details, or private identifiers."></textarea></label>
+        <div class="btn-row"><button type="button" class="btn primary" id="analyzeChain">Build prevention chain</button><button type="button" class="btn ghost" id="clearChainInput">Clear</button></div>
+        <p id="chainAssessment" role="status" class="fine"></p>
+      </div>
+
       <div id="chainNodes" class="chain-nodes"></div>
       <div id="chainDetail" class="chain-detail"></div>
 
       <div class="chain-foot">
         <button class="text-button" id="chainReset">↺ Restart visualization</button>
-        <a class="inline-link" href="/simulator">Practice breaking this chain in the Simulator →</a>
+        <a class="inline-link" id="practiceChain" href="/simulator">Practice This Scenario →</a>
+        <a class="inline-link" id="analyzeMessageLink" href="/detector">Analyze Suspicious Message →</a>
+        <button class="text-button" id="askChainAi" type="button">Ask CyberShield AI</button>
+        <a class="inline-link" href="/learn">Learn How to Stay Safe →</a>
       </div>
     </section>
 

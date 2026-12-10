@@ -46,6 +46,18 @@
       <div class="panel sim-arena" id="simulatorUI">
         <div class="empty-state">Loading interactive scenarios…</div>
       </div>
+      <section class="panel report-panel" aria-labelledby="reportTitle">
+        <div class="eyebrow">HELP THE COMMUNITY LEARN</div><h2 id="reportTitle">Report a suspicious incident</h2>
+        <p>Share a short, redacted description. Never include passwords, OTPs, PINs, bank details, or identity numbers. A CyberShield report is not an official police or government complaint.</p>
+        <form id="scamReportForm" class="report-form">
+          <label>Category<select name="category" required><option>Other</option><option>Phishing</option><option>Payments</option><option>Impersonation</option><option>Account security</option><option>Shopping</option><option>Employment</option><option>Delivery</option></select></label>
+          <label>Channel<select name="channel" required><option>Email</option><option>SMS</option><option>WhatsApp</option><option>Phone call</option><option>Social media</option><option>Website or app</option><option>Other</option></select></label>
+          <label>Approximate date<input name="incident_date" type="date"></label>
+          <label class="report-description">Brief description<textarea name="description" required maxlength="2000" placeholder="Describe what happened without sensitive details"></textarea></label>
+          <label class="checkline"><input name="anonymous" type="checkbox" checked> Submit without linking this report to my account</label>
+          <button class="btn primary" type="submit">Submit awareness report</button><span id="reportStatus" role="status"></span>
+        </form>
+      </section>
     </section>
   </main>
 

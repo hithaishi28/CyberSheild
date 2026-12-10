@@ -142,3 +142,49 @@ SCENARIOS = [
         ],
     },
 ]
+
+# Additional prevention-first scenarios are data-driven so new categories can be
+# added without changing the simulator API or the original four exercises.
+EXPANDED = [
+    ("email-phishing","Email phishing","Phishing","A delivery notice from an unfamiliar sender asks you to review an unexpected attachment."),
+    ("sms-phishing","SMS phishing","Phishing","A text message claims a service will be suspended unless you follow its link."),
+    ("upi-fraud","UPI payment fraud","Payments","A caller says you must approve a collect request to receive a refund."),
+    ("qr-scam","QR code scam","Payments","A buyer asks you to scan a QR code to receive money for an item you listed."),
+    ("fake-job","Fake job offer","Employment","A recruiter offers unusually high pay and asks for a fee before an interview."),
+    ("shopping-fraud","Online shopping fraud","Shopping","A social ad offers a popular product at a steep discount through an unfamiliar store."),
+    ("investment","Fake investment scheme","Investments","A group promises guaranteed high returns if you transfer funds today."),
+    ("lottery","Lottery or prize scam","Prizes","A message says you won a prize but must first pay a release fee."),
+    ("support","Fake customer support","Impersonation","A search result phone number connects you to an agent asking for remote access."),
+    ("impersonation","Social media impersonation","Social media","A new account using a friend's photo urgently asks you for money."),
+    ("identity-theft","Identity theft","Identity","A service asks for a photo of your identity document over an unexpected chat."),
+    ("otp-fraud","OTP fraud","Account security","A caller claims an OTP is needed to cancel a transaction and asks you to read it aloud."),
+    ("fake-loan","Fake loan application","Loans","A lender guarantees approval and asks for sensitive documents and an advance fee."),
+    ("remote-access","Remote access scam","Device security","An unsolicited support caller asks you to install a screen-sharing app."),
+    ("ai-voice","AI voice impersonation","Impersonation","You receive an urgent voice message that sounds like a family member asking for money."),
+    ("deepfake-video","Deepfake video scam","Impersonation","A video call appears to show a manager urgently requesting a confidential payment."),
+    ("public-wifi","Public Wi-Fi risk","Privacy","A public hotspot prompts you to sign in with your email password to get access."),
+    ("password-reuse","Password security incident","Account security","A breach alert says a password you reused may have been exposed."),
+    ("delivery","Fake delivery notification","Delivery","A parcel text asks for a small redelivery fee through an unfamiliar link."),
+    ("government","Fake government notification","Government impersonation","A notice threatens a penalty unless you pay immediately through a message link."),
+    ("account-takeover","Account takeover attempt","Account security","You receive an unexpected login approval prompt while not signing in."),
+]
+
+for scenario_index, (sid, title, category, summary) in enumerate(EXPANDED):
+    SCENARIOS.append({
+        "id": sid, "title": title, "category": category, "difficulty": ("Beginner", "Intermediate", "Advanced")[scenario_index % 3],
+        "duration": "3 min", "image": "/assets/images/feature-simulator.svg", "summary": summary,
+        "steps": [
+            {"prompt": summary + " What is the safest first move?", "options": [
+                {"text":"Pause and verify through a trusted, independently found channel", "safe":True,"feedback":"Good. Independent verification breaks the pressure loop."},
+                {"text":"Follow the request quickly so the opportunity or service is not lost", "safe":False,"feedback":"Urgency is a warning sign. Slow down before acting."},
+                {"text":"Reply with personal details to learn whether it is genuine", "safe":False,"feedback":"Do not reveal information to an unverified contact."}]},
+            {"prompt":"The contact asks for a code, payment, sensitive document, or access to your device. What now?", "options":[
+                {"text":"Decline and keep passwords, OTPs, PINs, and remote access private", "safe":True,"feedback":"Correct. These can enable account or financial harm."},
+                {"text":"Share only what seems necessary because the request sounds official", "safe":False,"feedback":"A confident tone or logo does not prove identity."},
+                {"text":"Send a small amount or partial code as a test", "safe":False,"feedback":"Even a small payment or partial code can expose you to risk."}]},
+            {"prompt":"You cannot independently confirm the request. How should you respond?", "options":[
+                {"text":"Stop engaging, use the service's official reporting route, and save relevant evidence", "safe":True,"feedback":"Good. Report through the official app or organization and retain evidence."},
+                {"text":"Forward the link or payment request to others for testing", "safe":False,"feedback":"Forwarding can spread the suspicious request."},
+                {"text":"Continue the conversation until the sender admits it is a scam", "safe":False,"feedback":"More engagement may expose additional information. End contact."}]}
+        ]
+    })

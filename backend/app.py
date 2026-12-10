@@ -2,6 +2,7 @@ from pathlib import Path
 import importlib.util
 import json
 import os
+import re
 import sys
 import uuid
 import secrets
@@ -18,7 +19,7 @@ if not __package__:
     __package__ = "backend"
 
 from .chatbot import ChatError, MAX_MESSAGE_CHARS, conversations, rate_limiter, reply as chatbot_reply
-from .database import clear_history, connection, dashboard, init_db, save_analysis
+from .database import clear_history, connection, dashboard, init_db, save_analysis, admin_analytics
 from .accounts import authenticate, init_accounts, register, chat_history, save_chat_message, clear_chat_history, google_account
 from .detector import assess
 from .multilingual import identify
@@ -26,6 +27,7 @@ from .ocr import extract_text, tesseract_executable
 from .vision import analyse_image_with_gemini  # new import for AI vision
 from .permission_mapper import PERMISSIONS, analyze as analyze_permissions
 from .simulator import SCENARIOS
+from .education import ai_chain, ai_scenario, detect_category, classify_detection, fallback_chain, redact
 
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND_DIR = ROOT / "frontend"
@@ -61,6 +63,7 @@ PAGE_ROUTES = {
     "learn": "learn.html",
     "dashboard": "dashboard.html",
     "resources": "resources.html",
+    "admin": "admin.html",
 }
 
 def current_user_id():
@@ -68,6 +71,15 @@ def current_user_id():
 
 def login_required():
     return app.config.get("REQUIRE_LOGIN", True) and not current_user_id()
+
+def current_role():
+    if not current_user_id(): return None
+    with connection() as db:
+        row = db.execute("SELECT role FROM users WHERE id=?", (current_user_id(),)).fetchone()
+    return row["role"] if row else None
+
+def admin_required():
+    return current_role() == "admin"
 
 
 @app.after_request
@@ -97,6 +109,7 @@ def feature_page(page):
         return send_from_directory(FRONTEND_DIR, page)
     if login_required():
         return redirect("/")
+    if clean == "admin" and not admin_required(): return error("Administrator access required.", 403)
     if clean in PAGE_ROUTES:
         return send_from_directory(FRONTEND_DIR, PAGE_ROUTES[clean])
     if page in {"style.css", "script.js", "chatbot.css", "chatbot.js", "auth.css", "auth.js"}:
@@ -143,7 +156,7 @@ def auth_logout():
 @app.get("/api/auth/me")
 def auth_me():
     if not current_user_id(): return error("Sign in required.", 401)
-    return jsonify({"id": current_user_id()})
+    return jsonify({"id": current_user_id(), "role": current_role()})
 
 @app.get("/auth/google")
 def auth_google():
@@ -268,7 +281,7 @@ def message_analysis():
         "language": language,
         "explanation": "We matched visible wording against common scam signals. No external service received your message.",
     })
-    result["id"] = save_analysis("message", text, language, result["score"], result["category"], current_user_id())
+    result["id"] = save_analysis("message", text, language, result["score"], result["category"], current_user_id(), classify_detection(text), result.get("indicators"))
     return jsonify(result)
 
 
@@ -314,7 +327,7 @@ def screenshot_analysis():
             "language": language,
             "explanation": "OCR extracted visible text, then the local rule-based detector checked for common warning patterns.",
         })
-        result["id"] = save_analysis("screenshot", text, language, result["score"], result["category"], current_user_id())
+        result["id"] = save_analysis("screenshot", text, language, result["score"], result["category"], current_user_id(), classify_detection(text), result.get("indicators"))
         return jsonify(result)
     except ValueError as e:
         return error(str(e))
@@ -339,11 +352,47 @@ def simulator_progress():
         return failure
     scenario = data.get("scenario")
     score = data.get("score")
-    if scenario not in {s["id"] for s in SCENARIOS} or not isinstance(score, int) or isinstance(score, bool) or not 0 <= score <= 100:
+    attempt_id = data.get("attempt_id")
+    predefined = isinstance(scenario,str) and scenario in {s["id"] for s in SCENARIOS}
+    custom = isinstance(scenario,str) and bool(re.fullmatch(r"custom-[a-f0-9]{16}",scenario))
+    if not isinstance(score, int) or isinstance(score, bool) or not 0 <= score <= 100 or not (predefined or custom):
         return error("Provide a valid scenario and score from 0 to 100.")
     with connection() as db:
+        if custom:
+            attempt = db.execute("SELECT id FROM simulator_attempts WHERE id=? AND user_id IS ? AND scenario=? AND completed_at IS NULL",(attempt_id,current_user_id(),scenario)).fetchone()
+            if not attempt: return error("Start the personalized scenario before saving its score.")
         db.execute("INSERT INTO simulator_progress(scenario,score,user_id) VALUES(?,?,?)", (scenario, score, current_user_id()))
+        if isinstance(attempt_id,int) and not isinstance(attempt_id,bool):
+            db.execute("UPDATE simulator_attempts SET completed_at=CURRENT_TIMESTAMP,score=? WHERE id=? AND user_id IS ?",(score,attempt_id,current_user_id()))
     return jsonify({"saved": True})
+
+
+@app.post("/api/simulator/attempt")
+def simulator_attempt():
+    data, failure=json_body()
+    if failure: return failure
+    scenario=data.get("scenario");difficulty=data.get("difficulty","Beginner")
+    if (not isinstance(scenario,str) or not (scenario in {s["id"] for s in SCENARIOS} or re.fullmatch(r"custom-[a-f0-9]{16}",scenario))) or not isinstance(difficulty,str) or difficulty not in {"Beginner","Intermediate","Advanced"}: return error("Provide a valid scenario and difficulty.")
+    with connection() as db:
+        cur=db.execute("INSERT INTO simulator_attempts(user_id,scenario,difficulty) VALUES(?,?,?)",(current_user_id(),scenario,difficulty))
+        return jsonify({"attempt_id":cur.lastrowid}),201
+
+
+@app.post("/api/simulator/generate")
+def generate_scenario():
+    limited = _chat_rate_check()
+    if limited: return limited
+    data, failure = json_body()
+    if failure: return failure
+    description = data.get("description", "")
+    difficulty = data.get("difficulty", "Beginner")
+    if not isinstance(description,str) or not description.strip() or len(description)>2000: return error("Describe a situation in 1–2,000 characters.")
+    if not isinstance(difficulty,str) or difficulty not in {"Beginner","Intermediate","Advanced"}: return error("Choose a supported difficulty.")
+    cleaned = redact(description.strip())
+    base = detect_category(cleaned)
+    steps = ai_scenario(cleaned,base,difficulty) or base["steps"]
+    scenario = {"id":"custom-"+uuid.uuid4().hex[:16],"title":"Personalized safety practice","category":base["category"],"difficulty":difficulty,"duration":"3 min","summary":cleaned[:500],"steps":steps,"source":"AI-generated" if steps != base["steps"] else "Safety template"}
+    return jsonify({"scenario":scenario,"safe_context":cleaned,"source":scenario["source"],"notice":"Education only. Do not enter passwords, OTPs, PINs, or financial credentials."})
 
 
 @app.get("/api/attack-chain")
@@ -376,11 +425,35 @@ def attack_chain():
     }
     kind = request.args.get("type", "phishing")
     if kind not in data:
-        return error("Unknown attack-chain type.")
+        scenario = next((s for s in SCENARIOS if s["id"] == kind), None)
+        if not scenario: return error("Unknown attack-chain type.")
+        return jsonify(fallback_chain(scenario))
     return jsonify([
         {"title": a, "explanation": b, "warning": c, "prevention": d, "risk_level": e, "example": f}
         for a, b, c, d, e, f in data[kind]
     ])
+
+
+@app.post("/api/attack-chain/analyze")
+def analyze_attack_chain():
+    limited = _chat_rate_check()
+    if limited: return limited
+    payload, failure = json_body()
+    if failure: return failure
+    description = payload.get("description", "")
+    if not isinstance(description,str) or not description.strip() or len(description)>2000: return error("Describe a situation in 1–2,000 characters.")
+    clean = redact(description.strip())
+    scenario = detect_category(clean)
+    generated = ai_chain(clean,scenario)
+    chain = generated or fallback_chain(scenario)
+    detected_stage = None
+    low = clean.lower()
+    if any(x in low for x in ("sent money","transferred","paid","shared otp","gave my password","approved")): detected_stage = 5
+    elif any(x in low for x in ("clicked","tapped","scanned","installed","replied")): detected_stage = 2
+    elif any(x in low for x in ("shared","entered","typed my","sent my details")): detected_stage = 3
+    with connection() as db:
+        db.execute("INSERT INTO attack_chain_interactions(user_id,category,current_risk_stage,source) VALUES(?,?,?,?)",(current_user_id(),scenario["title"],detected_stage,"AI-generated" if generated else "Safety template"))
+    return jsonify({"category":scenario["title"],"chain":chain,"safe_context":clean,"current_risk_stage":detected_stage,"assessment":"AI-generated assessment; not a confirmed diagnosis." if generated else "Automated safety-template assessment; not a confirmed diagnosis.","source":"AI-generated" if generated else "Safety template","immediate_actions":["Stop responding and do not approve additional requests.","Contact your bank or service through its official channel if account or payment details may be exposed.","Preserve relevant messages and transaction references; report suspected financial fraud promptly."] if detected_stage is not None else []})
 
 
 @app.get("/api/permissions")
@@ -452,6 +525,7 @@ def quiz_submit():
     score = sum(a == q["answer"] for a, q in zip(answers, QUIZ))
     with connection() as db:
         db.execute("INSERT INTO quiz_results(score,total,user_id) VALUES(?,?,?)", (score, len(QUIZ), current_user_id()))
+        db.executemany("INSERT INTO quiz_answer_results(user_id,topic,correct) VALUES(?,?,?)",[(current_user_id(),q["topic"],int(answer==q["answer"])) for answer,q in zip(answers,QUIZ)])
     return jsonify({
         "score": score,
         "total": len(QUIZ),
@@ -463,6 +537,36 @@ def quiz_submit():
 @app.get("/api/dashboard")
 def dashboard_api():
     return jsonify(dashboard(current_user_id()))
+
+
+@app.post("/api/reports")
+def submit_scam_report():
+    data, failure = json_body()
+    if failure: return failure
+    allowed_categories = {s["category"] for s in SCENARIOS} | {s["title"] for s in SCENARIOS} | {"Other"}
+    category, channel = data.get("category"), data.get("channel")
+    description = data.get("description", "")
+    if not isinstance(category,str) or category not in allowed_categories or not isinstance(channel,str) or channel not in {"Email","SMS","WhatsApp","Phone call","Social media","Website or app","Other"}:
+        return error("Choose a listed category and communication channel.")
+    if not isinstance(description,str) or not 10 <= len(description.strip()) <= 2000: return error("Describe the incident in 10–2,000 characters.")
+    report_date = data.get("incident_date") or None
+    if report_date and (not isinstance(report_date,str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}",report_date)):
+        return error("Use a valid incident date.")
+    anonymous=data.get("anonymous",False)
+    if not isinstance(anonymous,bool): return error("Anonymous must be true or false.")
+    with connection() as db:
+        db.execute("INSERT INTO scam_reports(user_id,anonymous,category,channel,description,incident_date) VALUES(?,?,?,?,?,?)",(None if anonymous else current_user_id(),int(anonymous),category,channel,redact(description.strip()),report_date))
+    return jsonify({"submitted":True,"notice":"This report is for CyberShield awareness analytics. It is not an official police or government complaint."}),201
+
+
+@app.get("/api/admin/analytics")
+def admin_analytics_api():
+    if not admin_required(): return error("Administrator access required.",403)
+    start,end=request.args.get("start"),request.args.get("end")
+    for value in (start,end):
+        if value and not re.fullmatch(r"\d{4}-\d{2}-\d{2}",value): return error("Dates must use YYYY-MM-DD.")
+    if start and end and start>end: return error("Start date must be on or before end date.")
+    return jsonify(admin_analytics(start,end,request.args.get("category"),request.args.get("risk"),request.args.get("activity")))
 
 
 @app.post("/api/dashboard/reset")
