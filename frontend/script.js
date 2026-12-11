@@ -458,7 +458,16 @@ if ($('#simulatorUI')) {
     saved: false
   };
 
-  const tr = text => CyberShieldI18n.t(text);
+  const tr = text => {
+    if (typeof text === 'string') {
+      const suffix = ' What is the safest first move?';
+      if (text.endsWith(suffix)) {
+        const summary = text.slice(0, -suffix.length);
+        return `${CyberShieldI18n.t(summary)} ${CyberShieldI18n.t(suffix.trim())}`;
+      }
+    }
+    return CyberShieldI18n.t(text);
+  };
   let scenarioQuery = '', scenarioCategory = 'All', scenarioDifficulty = 'All';
 
   async function loadSimulator() {
@@ -587,7 +596,7 @@ if ($('#simulatorUI')) {
     if (sim.complete) {
       const pct = Math.round(sim.score / s.steps.length * 100);
       const color = pct >= 67 ? 'var(--green)' : 'var(--amber)';
-      const recommendation = pct === 100 ? 'You consistently chose safe responses. Keep verifying unexpected requests independently and protect authentication codes.' : pct >= 67 ? 'You recognized several warning signs. Review the decisions you missed and pause before sharing information or approving a payment.' : 'Practice spotting urgency, secrecy, and requests for codes or money. Verify through an official channel before acting.';
+      const recommendation = pct === 100 ? tr('You consistently chose safe responses. Keep verifying unexpected requests independently and protect authentication codes.') : pct >= 67 ? tr('You recognized several warning signs. Review the decisions you missed and pause before sharing information or approving a payment.') : tr('Practice spotting urgency, secrecy, and requests for codes or money. Verify through an official channel before acting.');
 
       root.innerHTML = `
         <div class="sim-title">
@@ -619,13 +628,13 @@ if ($('#simulatorUI')) {
         </div>
         <p class="sim-prompt">${esc(recommendation)}</p>
         <div class="btn-row">
-          <button class="btn primary" id="simAgain">Restart scenario ↺</button>
-          <button class="btn ghost" id="simOther">Choose another scenario</button>
-          <a class="btn ghost" href="/visualizer?type=${encodeURIComponent(s.id)}">Explore attack chain</a>
-          <a class="btn ghost" href="/detector?context=1">Analyze suspicious message</a>
-          <a class="btn ghost" href="/learn">Learn how to stay safe</a>
-          <button class="btn ghost" id="askScenarioAi">Ask CyberShield AI</button>
-          <a class="btn ghost" href="/dashboard">View Dashboard ↗</a>
+          <button class="btn primary" id="simAgain">${esc(tr('Restart scenario ↺'))}</button>
+          <button class="btn ghost" id="simOther">${esc(tr('Choose another scenario'))}</button>
+          <a class="btn ghost" href="/visualizer?type=${encodeURIComponent(s.id)}">${esc(tr('Explore attack chain'))}</a>
+          <a class="btn ghost" href="/detector?context=1">${esc(tr('Analyze suspicious message'))}</a>
+          <a class="btn ghost" href="/learn">${esc(tr('Learn how to stay safe'))}</a>
+          <button class="btn ghost" id="askScenarioAi">${esc(tr('Ask CyberShield AI'))}</button>
+          <a class="btn ghost" href="/dashboard">${esc(tr('View Dashboard ↗'))}</a>
         </div>
       `;
       $('#simAgain').onclick = async () => { sim.index = 0; sim.score = 0; sim.answered = false; sim.complete = false; sim.selected = null; sim.saved = false; sim.attempt_id=null; try{const x=await api('/simulator/attempt',json({scenario:s.id,difficulty:s.difficulty||'Beginner'}));sim.attempt_id=x.attempt_id;}catch(err){toast(err.message);} renderSimulator(); };
