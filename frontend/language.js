@@ -1927,6 +1927,61 @@ Object.assign(translations.hi, {
     "Intermediate: compare the request with a trusted, independent way to verify it.": "अनुरोध की तुलना किसी विश्वसनीय, स्वतंत्र पुष्टि के तरीके से करें।"
   });
 
+  Object.assign(translations.kn, {
+    "HELP THE COMMUNITY LEARN": "ಸಮುದಾಯಕ್ಕೆ ಕಲಿಯಲು ಸಹಾಯ ಮಾಡಿ",
+    "Report a suspicious incident": "ಅನುಮಾನಾಸ್ಪದ ಘಟನೆಯನ್ನು ವರದಿ ಮಾಡಿ",
+    "Share a short, redacted description. Never include passwords, OTPs, PINs, bank details, or identity numbers. A CyberShield report is not an official police or government complaint.": "ಸಂಕ್ಷಿಪ್ತವಾಗಿ, ಸೂಕ್ಷ್ಮ ವಿವರಗಳನ್ನು ತೆಗೆದುಹಾಕಿ ವಿವರಿಸಿ. ಪಾಸ್‌ವರ್ಡ್‌, OTP, PIN, ಬ್ಯಾಂಕ್ ವಿವರ ಅಥವಾ ಗುರುತಿನ ಸಂಖ್ಯೆಯನ್ನು ಸೇರಿಸಬೇಡಿ. CyberShield ವರದಿ ಅಧಿಕೃತ ಪೊಲೀಸ್ ಅಥವಾ ಸರ್ಕಾರಿ ದೂರಲ್ಲ.",
+    "Category": "ವರ್ಗ",
+    "Channel": "ಮಾಧ್ಯಮ",
+    "Approximate date": "ಅಂದಾಜು ದಿನಾಂಕ",
+    "Brief description": "ಸಂಕ್ಷಿಪ್ತ ವಿವರಣೆ",
+    "Describe what happened without sensitive details": "ಸೂಕ್ಷ್ಮ ವಿವರಗಳಿಲ್ಲದೆ ಏನಾಯಿತು ಎಂದು ವಿವರಿಸಿ",
+    "Submit without linking this report to my account": "ಈ ವರದಿಯನ್ನು ನನ್ನ ಖಾತೆಗೆ ಜೋಡಿಸದೆ ಸಲ್ಲಿಸಿ",
+    "Submit awareness report": "ಜಾಗೃತಿ ವರದಿ ಸಲ್ಲಿಸಿ",
+    "Submit report": "ವರದಿ ಸಲ್ಲಿಸಿ",
+    "Submitting": "ಸಲ್ಲಿಸಲಾಗುತ್ತಿದೆ",
+    "Report submitted. This is not an official complaint.": "ವರದಿ ಸಲ್ಲಿಸಲಾಗಿದೆ. ಇದು ಅಧಿಕೃತ ದೂರು ಅಲ್ಲ.",
+    "Email": "ಇಮೇಲ್",
+    "SMS": "SMS",
+    "WhatsApp": "ವಾಟ್ಸಾಪ್",
+    "Phone call": "ಫೋನ್ ಕರೆ",
+    "Social media": "ಸಾಮಾಜಿಕ ಜಾಲತಾಣ",
+    "Website or app": "ವೆಬ್‌ಸೈಟ್ ಅಥವಾ ಆಪ್",
+    "Other": "ಇತರೆ",
+    "Impersonation": "ಸೋಗು ಹಾಕುವಿಕೆ",
+    "Shopping": "ಖರೀದಿ",
+    "Employment": "ಉದ್ಯೋಗ",
+    "Delivery": "ವಿತರಣೆ",
+    "Account security": "ಖಾತೆ ಭದ್ರತೆ",
+  });
+  Object.assign(translations.hi, {
+    "HELP THE COMMUNITY LEARN": "समुदाय को सीखने में मदद करें",
+    "Report a suspicious incident": "संदिग्ध घटना की शिकायत करें",
+    "Share a short, redacted description. Never include passwords, OTPs, PINs, bank details, or identity numbers. A CyberShield report is not an official police or government complaint.": "घटना का संक्षिप्त विवरण दें और संवेदनशील जानकारी हटा दें। पासवर्ड, OTP, PIN, बैंक विवरण या पहचान संख्या शामिल न करें। CyberShield पर दी गई रिपोर्ट पुलिस या सरकारी विभाग में आधिकारिक शिकायत नहीं है।",
+    "Category": "श्रेणी",
+    "Channel": "माध्यम",
+    "Approximate date": "अनुमानित तारीख",
+    "Brief description": "संक्षिप्त विवरण",
+    "Describe what happened without sensitive details": "संवेदनशील जानकारी के बिना घटना का विवरण दें",
+    "Submit without linking this report to my account": "इस रिपोर्ट को मेरे खाते से जोड़े बिना जमा करें",
+    "Submit awareness report": "जागरूकता रिपोर्ट जमा करें",
+    "Submit report": "रिपोर्ट जमा करें",
+    "Submitting": "जमा हो रही है",
+    "Report submitted. This is not an official complaint.": "रिपोर्ट जमा हो गई। यह आधिकारिक शिकायत नहीं है।",
+    "Email": "ईमेल",
+    "SMS": "SMS",
+    "WhatsApp": "व्हाट्सऐप",
+    "Phone call": "फ़ोन कॉल",
+    "Social media": "सोशल मीडिया",
+    "Website or app": "वेबसाइट या ऐप",
+    "Other": "अन्य",
+    "Impersonation": "किसी और का रूप धरना",
+    "Shopping": "खरीदारी",
+    "Employment": "रोज़गार",
+    "Delivery": "डिलीवरी",
+    "Account security": "खाता सुरक्षा",
+  });
+
   sourceByTranslation = new Map();
   for (const locale of ["kn", "hi"]) {
     for (const [source, translated] of Object.entries(translations[locale])) {

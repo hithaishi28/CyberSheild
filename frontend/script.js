@@ -479,7 +479,7 @@ if ($('#simulatorUI')) {
 
       scenarios = scenData;
       const reportCategory=$('#scamReportForm [name="category"]');
-      if(reportCategory){const categories=[...new Set(scenarios.map(s=>s.category))];reportCategory.innerHTML='<option>Other</option>'+categories.map(c=>`<option>${esc(c)}</option>`).join('');}
+      if(reportCategory){const categories=[...new Set(scenarios.map(s=>s.category))];reportCategory.innerHTML=`<option value="Other">${esc(t('Other'))}</option>`+categories.map(c=>`<option value="${esc(c)}">${esc(t(c))}</option>`).join('');}
       completedMap = dashData.completed_scenarios || {};
 
       const badge = $('#simProgressBadge');
@@ -814,7 +814,7 @@ if ($('#scamReportForm')) {
   $('#scamReportForm').onsubmit = async e => {
     e.preventDefault(); const form=e.currentTarget; const status=$('#reportStatus'); const button=form.querySelector('button');
     busy(button,true,'Submitting');
-    try { const data=Object.fromEntries(new FormData(form).entries()); data.anonymous=form.anonymous.checked; await api('/reports',json(data)); status.textContent='Report submitted. This is not an official complaint.'; form.description.value=''; }
+    try { const data=Object.fromEntries(new FormData(form).entries()); data.anonymous=form.anonymous.checked; await api('/reports',json(data)); status.textContent=t('Report submitted. This is not an official complaint.'); form.description.value=''; }
     catch(err) { status.textContent=err.message; } finally { busy(button,false); }
   };
 }
