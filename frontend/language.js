@@ -1982,6 +1982,17 @@ Object.assign(translations.hi, {
     "Account security": "खाता सुरक्षा",
   });
 
+  Object.assign(translations.kn, {
+    "Accessibility": "ಪ್ರವೇಶ ಸೌಲಭ್ಯ",
+    "SMS": "SMS (ಪಠ್ಯ ಸಂದೇಶಗಳು)",
+    "Read or display notifications (access varies by OS).": "ಅಧಿಸೂಚನೆಗಳನ್ನು ಓದುತ್ತದೆ ಅಥವಾ ತೋರಿಸುತ್ತದೆ (ಆಪರೇಟಿಂಗ್ ಸಿಸ್ಟಮ್ (OS) ಪ್ರಕಾರ ಪ್ರವೇಶ ಬದಲಾಗುತ್ತದೆ)."
+  });
+  Object.assign(translations.hi, {
+    "Accessibility": "सुलभता सुविधा",
+    "SMS": "SMS (पाठ संदेश)",
+    "Read or display notifications (access varies by OS).": "सूचनाएँ पढ़ता या दिखाता है (ऑपरेटिंग सिस्टम (OS) के अनुसार पहुँच बदलती है)।"
+  });
+
   sourceByTranslation = new Map();
   for (const locale of ["kn", "hi"]) {
     for (const [source, translated] of Object.entries(translations[locale])) {
