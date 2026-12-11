@@ -1,0 +1,129 @@
+﻿  async function loadSimulator() {
+    try {
+      const [scenData, dashData] = await Promise.all([api('/simulator/scenarios'), api('/dashboard')]);
+      scenarios = scenData;
+      completedMap = dashData.completed_scenarios || {};
+      const badge = $('#simProgressBadge');
+      if (badge) {
+        const doneCount = Object.keys(completedMap).length;
+        badge.textContent = `${doneCount} / ${scenarios.length} scenarios practiced · ${dashData.simulator_average || 0}% avg safe choices`;
+      }
+      const requested = new URLSearchParams(location.search).get('scenario');
+      if (requested) {
+        const match = scenarios.find(s => s.id === requested);
+        if (match) sim.scenario = match;
+      }
+      renderSimulator();
+    } catch (e) {
+      $('#simulatorUI').textContent = e.message;
+    }
+  }
+
+  function renderSimulator() {
+    const root = $('#simulatorUI');
+    if (!sim.scenario) {
+      root.innerHTML = `
+        <div class="sim-title">
+          <h3>${esc(CyberShieldI18n.t('Choose an incident scenario'))}</h3>
+<span>${scenarios.length} ${esc(CyberShieldI18n.t('SCENARIOS'))}</span>
+        </div>
+        <p class="sim-prompt" style="margin:10px 0 4px">${esc(CyberShieldI18n.t('Select any scenario below to practice recognizing pressure tactics and making safer choices.'))}</p><p class="sim-prompt" style="margin:10px 0 4px">Select any scenario below to practice recognizing pressure tactics and making safer choices.</p>
+        <div class="sim-card-grid">
+          ${scenarios.map(s => {
+            const stat = completedMap[s.id];
+            return `
+              <button type="button" class="sim-scenario-card scenario-start" data-id="${s.id}">
+                <div class="sim-scenario-media">
+                  <img src="${esc(s.image || '/assets/images/feature-simulator.svg')}" alt="${esc(s.title)}">
+                </div>
+                <div class="sim-scenario-body">
+                  <div class="sim-scenario-meta">
+                    <span>${esc(s.category || 'Scenario')} · ${esc(s.difficulty || 'Beginner')}</span>
+                    <span class="${stat ? 'sim-done-pill' : ''}">${stat ? `✓ Best ${stat.best_score}%` : esc(s.duration || '2 min')}</span>
+                  </div>
+                  <h4>${esc(s.title)}</h4>
+                  <p>${esc(s.summary || 'Practice safe responses in 3 decisions.')}</p>
+                  <div class="sim-title"><h3>${esc(s.title)} — Complete</h3><span>LEARNING SUMMARY</span></div>
+                </div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+      $$('.scenario-start', root).forEach(b => b.onclick = () => {
+        sim = { scenario: scenarios.find(s => s.id === b.dataset.id), index: 0, score: 0, answered: false, complete: false, selected: null, saved: false };
+        renderSimulator();
+      });
+      return;
+    }
+
+    const s = sim.scenario;
+    if (sim.complete) {
+      const pct = Math.round(sim.score / s.steps.length * 100);
+      const color = pct >= 67 ? 'var(--green)' : 'var(--amber)';
+      root.innerHTML = `
+        <div class="sim-title"><h3>${esc(s.title)} — Complete</h3><span>LEARNING SUMMARY</span></div>
+        <div class="result-header" style="margin:22px 0">
+          <div class="meter" style="--score:${pct};--meter-color:${color}" data-score="${pct}%"></div>
+          <div class="risk-label">
+            ${esc(CyberShieldI18n.t('SAFE DECISION SCORE'))}
+<b style="color:${color}">${sim.score} ${esc(CyberShieldI18n.t('of'))} ${s.steps.length} ${esc(CyberShieldI18n.t('safe decisions'))}</b>
+<span>${esc(CyberShieldI18n.t('Saved to your local SQLite dashboard'))}</span>
+          </div>
+        </div>
+        <p class="sim-prompt">Remember: pause, ignore urgency or secrecy demands, keep OTPs private, and verify independently through an official channel.</p>
+        <div class="btn-row">
+         <button class="btn primary" id="simAgain">${esc(CyberShieldI18n.t('Restart scenario ↺'))}</button>
+<button class="btn ghost" id="simOther">${esc(CyberShieldI18n.t('Choose another scenario'))}</button>
+<a class="btn ghost" href="/dashboard">${esc(CyberShieldI18n.t('View Dashboard ↗'))}</a>
+        </div>
+      `;
+      $('#simAgain').onclick = () => { sim.index = 0; sim.score = 0; sim.answered = false; sim.complete = false; sim.selected = null; sim.saved = false; renderSimulator(); };
+      $('#simOther').onclick = () => { sim.scenario = null; loadSimulator(); };
+      if (!sim.saved) {
+        api('/simulator/progress', json({ scenario: s.id, score: pct })).catch(err => toast(err.message));
+        sim.saved = true;
+      }
+      return;
+    }
+
+    const step = s.steps[sim.index];
+    const o = sim.selected === null ? null : step.options[sim.selected];
+    root.innerHTML = `
+      <div class="sim-active-head">
+        <img src="${esc(s.image || '/assets/images/feature-simulator.svg')}" alt="${esc(s.title)}" class="sim-active-thumb">
+        <div style="flex:1">
+          <div class="sim-title"><h3>${esc(s.title)}</h3><span>DECISION ${sim.index + 1} / ${s.steps.length}</span></div>
+          <div class="riskbar"><i style="width:${(sim.index + (sim.answered ? 1 : 0)) / s.steps.length * 100}%;background:linear-gradient(90deg,var(--cyan),var(--blue))"></i></div>
+        </div>
+      </div>
+      <p class="sim-prompt">${esc(step.prompt)}</p>
+      <div class="choice-list">
+        ${step.options.map((x, i) => `<button class="choice sim-choice ${sim.answered && i === sim.selected ? (x.safe ? 'answer-correct' : 'answer-incorrect') : ''}" data-i="${i}" ${sim.answered ? 'disabled' : ''}>${sim.answered && i === sim.selected ? (x.safe ? '<span class="answer-symbol" aria-label="Correct">✓</span> ' : '<span class="answer-symbol" aria-label="Incorrect">✕</span> ') : ''}${esc(x.text)}</button>`).join('')}
+      </div>
+      ${sim.answered ? `<div class="feedback ${o.safe ? 'good' : 'bad'}" role="status"><b>${o.safe ? '✓ Correct — good choice' : '✕ Incorrect — pause and reconsider'}.</b> ${esc(o.feedback)}</div>` : ''}
+      <div class="sim-footer">
+        <span class="step-label">${sim.score} SAFE DECISIONS · <button type="button" class="text-button" id="simBack">← All scenarios</button></span>
+        ${sim.answered ? `<button id="simNext" class="btn primary small">${sim.index === s.steps.length - 1 ? 'Finish scenario' : 'Next decision'} →</button>` : ''}
+      </div>
+    `;
+    $('#simBack').onclick = () => { sim.scenario = null; renderSimulator(); };
+    $$('.sim-choice', root).forEach(b => b.onclick = () => {
+      sim.selected = Number(b.dataset.i);
+      sim.answered = true;
+      if (step.options[sim.selected].safe) sim.score++;
+      renderSimulator();
+    });
+    if (sim.answered) {
+      $('#simNext').onclick = () => {
+        if (sim.index === s.steps.length - 1) sim.complete = true;
+        else { sim.index++; sim.answered = false; sim.selected = null; }
+        renderSimulator();
+      };
+    }
+  }
+
+  loadSimulator();
+}
+
+
