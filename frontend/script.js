@@ -1,17 +1,53 @@
+﻿
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+const t = text => window.CyberShieldI18n?.t(text) ?? text;
 
 // Dark is deliberate default; system preference never overrides it.
 const savedTheme = localStorage.getItem('cybershield-theme') || 'dark';
 document.documentElement.dataset.theme = savedTheme;
+
 const header = $('.topbar');
+
 if (header) {
-  const controls = document.createElement('div'); controls.className = 'account-controls';
-  controls.innerHTML = '<button class="theme-toggle" type="button" aria-label="Switch color theme"></button><button class="logout-button" type="button">Log out</button>';
+  const controls = document.createElement('div');
+  controls.className = 'account-controls';
+
+  controls.innerHTML = `
+    <button class="theme-toggle" type="button" aria-label="Switch color theme"></button>
+
+    <select id="websiteLanguage" class="language-toggle" aria-label="Website language" data-i18n-ignore>
+      <option value="en">Language: English</option>
+      <option value="kn">ಭಾಷೆ: ಕನ್ನಡ</option>
+      <option value="hi">भाषा: हिन्दी</option>
+    </select>
+
+    <button class="logout-button" type="button">${t('Log out')}</button>
+  `;
+
   header.append(controls);
-  const renderTheme = () => controls.querySelector('.theme-toggle').textContent = document.documentElement.dataset.theme === 'dark' ? '☀ Light' : '◐ Dark';
-  renderTheme(); controls.querySelector('.theme-toggle').onclick = () => { document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('cybershield-theme', document.documentElement.dataset.theme); renderTheme(); };
-  controls.querySelector('.logout-button').onclick = async () => { await fetch('/api/auth/logout', {method:'POST'}); location.assign('/'); };
+
+  const renderTheme = () => {
+    controls.querySelector('.theme-toggle').textContent =
+      t(document.documentElement.dataset.theme === 'dark' ? '☀ Light' : '◐ Dark');
+  };
+
+  renderTheme();
+  window.addEventListener('cybershield:languagechange', renderTheme);
+
+  controls.querySelector('.theme-toggle').onclick = () => {
+    document.documentElement.dataset.theme =
+      document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+
+    localStorage.setItem('cybershield-theme', document.documentElement.dataset.theme);
+    renderTheme();
+  };
+
+  controls.querySelector('.logout-button').onclick = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    location.assign('/');
+  };
 }
 
 const API_CONFIG = Object.freeze({
@@ -22,32 +58,47 @@ const API_CONFIG = Object.freeze({
 async function api(path, options = {}, timeoutMs = API_CONFIG.timeoutMs) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+
   try {
-    const response = await fetch(`${API_CONFIG.baseUrl}${path}`, { ...options, signal: controller.signal });
+    const response = await fetch(`${API_CONFIG.baseUrl}${path}`, {
+      ...options,
+      signal: controller.signal
+    });
+
     const contentType = response.headers.get('content-type') || '';
     const raw = await response.text();
+
     let body;
+
     if (!contentType.includes('application/json')) {
       throw new Error(`API returned a non-JSON response (HTTP ${response.status}). Check that Flask is running.`);
     }
+
     try {
       body = raw ? JSON.parse(raw) : {};
     } catch {
       throw new Error(`API returned invalid JSON (HTTP ${response.status}). Check the Flask server log.`);
     }
+
     if (!response.ok) {
       throw new Error(body.error || `API request failed with HTTP ${response.status}.`);
     }
+
     return body;
+
   } catch (error) {
     console.error('CyberShield API request failed:', path, error);
+
     if (error.name === 'AbortError') {
       throw new Error(`The backend did not respond within ${timeoutMs / 1000} seconds. Check that Flask is running.`);
     }
+
     if (error instanceof TypeError) {
       throw new Error(`Cannot reach CyberShield backend at ${API_CONFIG.baseUrl.replace(/\/api$/, '')}. Check that the Flask server is running and refresh this page.`);
     }
+
     throw error;
+
   } finally {
     clearTimeout(timer);
   }
@@ -62,21 +113,31 @@ const json = body => ({
 function toast(message) {
   const el = $('#toast');
   if (!el) return;
-  el.textContent = message;
+
+  el.textContent = t(message);
   el.classList.add('show');
+
   setTimeout(() => el.classList.remove('show'), 2800);
 }
 
 function esc(s = '') {
-  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[c]));
 }
 
 function busy(button, on, label) {
   if (!button) return;
+
   button.disabled = on;
+
   if (on) {
     button.dataset.old = button.innerHTML;
-    button.innerHTML = `${label || 'Working'}…`;
+    button.innerHTML = `${esc(t(label || 'Working'))}…`;
   } else if (button.dataset.old) {
     button.innerHTML = button.dataset.old;
   }
@@ -85,7 +146,9 @@ function busy(button, on, label) {
 function openChatWithPrompt(promptText) {
   const toggle = $('#chatToggle');
   const input = $('#chatInput');
+
   if (toggle && $('#chatPanel')?.hidden) toggle.click();
+
   if (input && promptText) {
     input.value = promptText;
     input.dispatchEvent(new Event('input'));
@@ -94,39 +157,68 @@ function openChatWithPrompt(promptText) {
 }
 
 const menuBtn = $('.menu');
+const headerNav = $('#nav');
+
+function fitHeaderNavigation() {
+  if (!header || !headerNav) return;
+
+  header.classList.remove('compact-nav');
+  const shouldCollapse = window.innerWidth > 1240 &&
+    headerNav.scrollWidth > headerNav.clientWidth + 1;
+  header.classList.toggle('compact-nav', shouldCollapse);
+}
+
+fitHeaderNavigation();
+window.addEventListener('resize', fitHeaderNavigation);
+window.addEventListener('cybershield:languagechange', fitHeaderNavigation);
+document.fonts?.ready?.then(fitHeaderNavigation);
+
 if (menuBtn) {
   menuBtn.addEventListener('click', () => $('#nav')?.classList.toggle('open'));
-  $$('#nav a').forEach(a => a.addEventListener('click', () => $('#nav')?.classList.remove('open')));
+
+  $$('#nav a').forEach(a => {
+    a.addEventListener('click', () => $('#nav')?.classList.remove('open'));
+  });
 }
 
 /* ---------------- HOME PAGE ---------------- */
+
 if ($('#homeStats')) {
   Promise.allSettled([api('/dashboard'), api('/health')]).then(([dashRes, healthRes]) => {
     if (dashRes.status === 'fulfilled') {
       const d = dashRes.value;
       const total = d.messages + d.screenshots + d.scenarios + d.quizzes + (d.permission_reviews || 0);
       const el = $('#homeTotalChecks');
+
       if (el) el.textContent = String(total);
     }
+
     if (healthRes.status === 'fulfilled') {
       const c = healthRes.value.capabilities || {};
       const status = $('#homeSystemStatus');
+
       if (status) {
         status.textContent = c.groq_configured
-          ? '● Local Engine + Groq AI Online'
-          : '● Local Engine + Fallback Guide Online';
+          ? t('● Local Engine + Groq AI Online')
+          : t('● Local Engine + Fallback Guide Online');
       }
     }
   });
 }
 
 /* ---------------- DETECTOR PAGE ---------------- */
+
 if ($('#analyzeText')) {
   api('/health').then(h => {
     const badge = $('#ocrCapBadge');
     if (!badge) return;
+
     const ready = h.capabilities?.tesseract_available;
-    badge.textContent = ready ? '● Tesseract OCR Ready' : '◐ OCR Setup Optional (Text Ready)';
+
+    badge.textContent = ready
+      ? t('● Tesseract OCR Ready')
+      : t('◐ OCR Setup Optional (Text Ready)');
+
     badge.classList.add(ready ? 'good' : 'warn');
   }).catch(() => {});
 
@@ -143,8 +235,11 @@ if ($('#analyzeText')) {
     try { const context=JSON.parse(localStorage.getItem('cyberShieldScenarioContext')||'null'); if(context?.description) { msgEl.value=context.description; if(countEl) countEl.textContent=`${msgEl.value.length} / 10,000`; } } catch (_) {}
   }
   const syncCount = () => {
-    if (countEl && msgEl) countEl.textContent = `${msgEl.value.length} / 10,000`;
+    if (countEl && msgEl) {
+      countEl.textContent = `${msgEl.value.length} / 10,000`;
+    }
   };
+
   msgEl?.addEventListener('input', syncCount);
 
   $$('[data-example]').forEach(b => b.addEventListener('click', () => {
@@ -162,24 +257,41 @@ if ($('#analyzeText')) {
 
   const handleImageFile = file => {
     if (!file) return;
+
     if (file.size > 8 * 1024 * 1024) {
       toast('Image must be under 8 MB.');
       $('#image').value = '';
       return;
     }
+
     $('#preview').src = URL.createObjectURL(file);
     $('#preview').classList.remove('hidden');
     $('#analyzeImage').disabled = false;
   };
 
   $('#image').addEventListener('change', e => handleImageFile(e.target.files[0]));
+
   const dropzone = $('#dropzone');
+
   if (dropzone) {
-    ['dragenter', 'dragover'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add('dragover'); }));
-    ['dragleave', 'drop'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove('dragover'); }));
+    ['dragenter', 'dragover'].forEach(ev => {
+      dropzone.addEventListener(ev, e => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach(ev => {
+      dropzone.addEventListener(ev, e => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+      });
+    });
+
     dropzone.addEventListener('drop', e => {
       const file = e.dataTransfer?.files?.[0];
       if (!file) return;
+
       const dt = new DataTransfer();
       dt.items.add(file);
       $('#image').files = dt.files;
@@ -190,39 +302,77 @@ if ($('#analyzeText')) {
   function renderAssessment(r, extracted = false) {
     const box = $('#analysis');
     box.classList.remove('hidden');
-    const color = r.score >= 55 ? 'var(--red)' : r.score >= 30 ? 'var(--amber)' : 'var(--green)';
+
+    const color = r.score >= 55
+      ? 'var(--red)'
+      : r.score >= 30
+        ? 'var(--amber)'
+        : 'var(--green)';
+
     const matchedTermsHtml = (r.matched_terms && r.matched_terms.length)
-      ? `<h4>Highlighted trigger terms</h4><div class="pill-row">${r.matched_terms.map(t => `<span class="term-pill">${esc(t)}</span>`).join('')}</div>`
+      ? `<h4>${esc(t('Highlighted trigger terms'))}</h4>
+         <div class="pill-row" data-i18n-ignore>${r.matched_terms.map(x => `<span class="term-pill">${esc(x)}</span>`).join('')}</div>`
       : '';
+
     const urlsHtml = (r.urls && r.urls.length)
-      ? `<h4>URLs / links detected (non-clickable for safety)</h4><div class="pill-row">${r.urls.map(u => `<span class="url-pill">${esc(u)}</span>`).join('')}</div>`
+      ? `<h4>${esc(t('URLs / links detected (non-clickable for safety)'))}</h4>
+         <div class="pill-row" data-i18n-ignore>${r.urls.map(u => `<span class="url-pill">${esc(u)}</span>`).join('')}</div>`
       : '';
+
     const ruleBarsHtml = (r.rule_matches && r.rule_matches.length)
-      ? `<h4>Signal weight breakdown</h4><div class="rule-bars">${r.rule_matches.map(m => `<div class="rule-bar-item"><div class="rule-bar-top"><span>${esc(m.label)}</span><b>+${m.weight} pts</b></div><div class="rule-bar-track"><i style="width:${Math.min(100, m.weight * 3)}%"></i></div></div>`).join('')}</div>`
+      ? `<h4>${esc(t('Signal weight breakdown'))}</h4>
+         <div class="rule-bars">
+           ${r.rule_matches.map(m => `
+             <div class="rule-bar-item">
+               <div class="rule-bar-top">
+                 <span>${esc(t(m.label))}</span>
+                 <b>+${m.weight} pts</b>
+               </div>
+               <div class="rule-bar-track">
+                 <i style="width:${Math.min(100, m.weight * 3)}%"></i>
+               </div>
+             </div>
+           `).join('')}
+         </div>`
       : '';
 
     box.innerHTML = `
       <div class="result-header">
         <div class="meter" style="--score:${r.score};--meter-color:${color}" data-score="${r.score}"></div>
+
         <div class="risk-label">
-          AWARENESS INDICATOR
-          <b style="color:${color}">${esc(r.category)} risk</b>
-          <span>Detected language: ${esc(r.language || 'Unknown')}</span>
+          ${esc(t('AWARENESS INDICATOR'))}
+          <b style="color:${color}">${esc(t(r.category))} ${esc(t('risk'))}</b>
+          <span>${esc(t('Detected language'))}: ${esc(r.language || 'Unknown')}</span>
         </div>
-        <button type="button" class="btn ghost small" id="askAiResult">Ask AI about this ↗</button>
+
+        <button type="button" class="btn ghost small" id="askAiResult">
+          ${esc(t('Ask AI about this ↗'))}
+        </button>
       </div>
-      ${extracted ? `<h4>Text extracted from screenshot</h4><pre>${esc(r.text)}</pre>` : ''}
+
+      ${extracted ? `<h4>${esc(t('Text extracted from screenshot'))}</h4><pre data-i18n-ignore>${esc(r.text)}</pre>` : ''}
       ${matchedTermsHtml}
       ${urlsHtml}
       ${ruleBarsHtml}
-      <h4>Signals found</h4>
-      <ul>${(r.indicators.length ? r.indicators : ['No common signals found']).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-      <h4>Why this was flagged</h4>
-      <ul>${r.reasons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-      <h4>Safer next steps</h4>
-      <ul>${r.actions.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-      <p>${esc(r.disclaimer)}</p>
-      <button class="text-button" id="clearAnalysis" type="button">Clear result</button>
+
+      <h4>${esc(t('Signals found'))}</h4>
+      <ul>
+        ${(r.indicators.length ? r.indicators : [t('No common signals found')])
+          .map(x => `<li>${esc(t(x))}</li>`).join('')}
+      </ul>
+
+      <h4>${esc(t('Why this was flagged'))}</h4>
+      <ul>${r.reasons.map(x => `<li>${esc(t(x))}</li>`).join('')}</ul>
+
+      <h4>${esc(t('Safer next steps'))}</h4>
+      <ul>${r.actions.map(x => `<li>${esc(t(x))}</li>`).join('')}</ul>
+
+      <p>${esc(t(r.disclaimer))}</p>
+
+      <button class="text-button" id="clearAnalysis" type="button">
+        ${esc(t('Clear result'))}
+      </button>
     `;
 
     window.cyberShieldChatContext = {
@@ -235,7 +385,10 @@ if ($('#analyzeText')) {
       actions: r.actions,
     };
 
-    $('#askAiResult').onclick = () => openChatWithPrompt('Can you explain this CyberShield scam indicator result and what I should do next?');
+    $('#askAiResult').onclick = () => {
+      openChatWithPrompt('Can you explain this CyberShield scam indicator result and what I should do next?');
+    };
+
     $('#clearAnalysis').onclick = () => {
       box.classList.add('hidden');
       box.innerHTML = '';
@@ -244,14 +397,19 @@ if ($('#analyzeText')) {
       $('#preview').classList.add('hidden');
       $('#analyzeImage').disabled = true;
     };
+
     box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   $('#analyzeText').addEventListener('click', async e => {
     const b = e.currentTarget;
     busy(b, true, 'Analyzing');
+
     try {
-      renderAssessment(await api('/analyze/message', json({ text: msgEl.value, language: $('#language').value })));
+      renderAssessment(await api('/analyze/message', json({
+        text: msgEl.value,
+        language: $('#language').value
+      })));
     } catch (err) {
       toast(err.message);
     } finally {
@@ -262,14 +420,22 @@ if ($('#analyzeText')) {
   $('#analyzeImage').addEventListener('click', async e => {
     const b = e.currentTarget;
     const file = $('#image').files[0];
-    if (!file) { toast('Choose an image first.'); return; }
+
+    if (!file) {
+      toast('Choose an image first.');
+      return;
+    }
+
     busy(b, true, 'Reading screenshot');
+
     try {
       const fd = new FormData();
       fd.append('image', file);
-      // Multilingual OCR can take longer than lightweight JSON requests,
-      // particularly while a Render free instance is waking up.
-      renderAssessment(await api('/analyze/screenshot', { method: 'POST', body: fd }, 55000), true);
+
+      renderAssessment(
+        await api('/analyze/screenshot', { method: 'POST', body: fd }, 55000),
+        true
+      );
     } catch (err) {
       toast(err.message);
     } finally {
@@ -282,26 +448,52 @@ if ($('#analyzeText')) {
 if ($('#simulatorUI')) {
   let scenarios = [];
   let completedMap = {};
-  let sim = { scenario: null, index: 0, score: 0, answered: false, complete: false, selected: null, saved: false, attempt_id:null };
+  let sim = {
+    scenario: null,
+    index: 0,
+    score: 0,
+    answered: false,
+    complete: false,
+    selected: null,
+    saved: false
+  };
+
+  const tr = text => CyberShieldI18n.t(text);
   let scenarioQuery = '', scenarioCategory = 'All', scenarioDifficulty = 'All';
 
   async function loadSimulator() {
     try {
-      const [scenData, dashData] = await Promise.all([api('/simulator/scenarios'), api('/dashboard')]);
+      const [scenData, dashData] = await Promise.all([
+        api('/simulator/scenarios'),
+        api('/dashboard')
+      ]);
+
       scenarios = scenData;
       const reportCategory=$('#scamReportForm [name="category"]');
       if(reportCategory){const categories=[...new Set(scenarios.map(s=>s.category))];reportCategory.innerHTML='<option>Other</option>'+categories.map(c=>`<option>${esc(c)}</option>`).join('');}
       completedMap = dashData.completed_scenarios || {};
+
       const badge = $('#simProgressBadge');
+
       if (badge) {
-        badge.textContent = `${dashData.scenarios_attempted || 0} attempts · ${dashData.scenarios_completed || 0} completed · ${dashData.simulator_average || 0}% avg safe choices`;
+        const doneCount = Object.keys(completedMap).length;
+        badge.replaceChildren(
+          document.createTextNode(`${doneCount} / ${scenarios.length} `),
+          document.createTextNode(tr('scenarios practiced')),
+          document.createTextNode(` · ${dashData.simulator_average || 0}% `),
+          document.createTextNode(tr('avg safe choices'))
+        );
       }
+
       const requested = new URLSearchParams(location.search).get('scenario');
+
       if (requested) {
         const match = scenarios.find(s => s.id === requested);
         if (match) sim.scenario = match;
       }
+
       renderSimulator();
+
     } catch (e) {
       $('#simulatorUI').textContent = e.message;
     }
@@ -309,37 +501,59 @@ if ($('#simulatorUI')) {
 
   function renderSimulator() {
     const root = $('#simulatorUI');
+
     if (!sim.scenario) {
       root.innerHTML = `
         <div class="sim-title">
-          <h3>Explore scenarios</h3>
-          <span>${scenarios.length} SCENARIOS</span>
+          <h3>${esc(tr('Choose an incident scenario'))}</h3>
+          <span>${scenarios.length} ${esc(tr('SCENARIOS'))}</span>
         </div>
-        <p class="sim-prompt" style="margin:10px 0 4px">Select any scenario below to practice recognizing pressure tactics and making safer choices.</p>
-        <div class="scenario-tools">
-          <input id="scenarioSearch" type="search" placeholder="Search scenarios" aria-label="Search scenarios" value="${esc(scenarioQuery)}">
-          <select id="scenarioCategory" aria-label="Filter scenario category"><option>All</option>${[...new Set(scenarios.map(s=>s.category))].sort().map(c=>`<option ${scenarioCategory===c?'selected':''}>${esc(c)}</option>`).join('')}</select>
-          <select id="scenarioDifficulty" aria-label="Choose difficulty"><option>All</option>${['Beginner','Intermediate','Advanced'].map(c=>`<option ${scenarioDifficulty===c?'selected':''}>${c}</option>`).join('')}</select>
-        </div>
-        <details class="custom-practice"><summary>Describe your situation · generate a personalized practice scenario</summary>
-          <form id="customScenarioForm"><p>Do not include passwords, OTPs, PINs, bank details, or private identifiers.</p><textarea name="description" maxlength="2000" required placeholder="Example: I received a message claiming my bank account will be blocked unless I update KYC."></textarea><div class="scenario-tools"><label>Difficulty <select name="difficulty"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label><button class="btn primary" type="submit">Generate practice scenario</button></div><div id="customScenarioStatus" role="status"></div></form>
-        </details>
+
+        <p class="sim-prompt" style="margin:10px 0 4px">
+          ${esc(tr('Select any scenario below to practice recognizing pressure tactics and making safer choices.'))}
+        </p>
+
         <div class="sim-card-grid">
           ${scenarios.filter(s=>(scenarioCategory==='All'||s.category===scenarioCategory)&&(scenarioDifficulty==='All'||s.difficulty===scenarioDifficulty)&&(!scenarioQuery||(s.title+' '+s.category+' '+s.summary).toLowerCase().includes(scenarioQuery.toLowerCase()))).map(s => {
             const stat = completedMap[s.id];
+
             return `
-              <button type="button" class="sim-scenario-card scenario-start" data-id="${s.id}">
+              <button type="button"
+                class="sim-scenario-card scenario-start"
+                data-id="${esc(s.id)}">
+
                 <div class="sim-scenario-media">
-                  <img src="${esc(s.image || '/assets/images/feature-simulator.svg')}" alt="${esc(s.title)}">
+                  <img
+                    src="${esc(s.image || '/assets/images/feature-simulator.svg')}"
+                    alt="${esc(tr(s.title))}">
                 </div>
+
                 <div class="sim-scenario-body">
+
                   <div class="sim-scenario-meta">
-                    <span>${esc(s.category || 'Scenario')} · ${esc(s.difficulty || 'Beginner')}</span>
-                    <span class="${stat ? 'sim-done-pill' : ''}">${stat ? `✓ Best ${stat.best_score}%` : esc(s.duration || '2 min')}</span>
+                    <span>
+                      ${esc(tr(s.category || 'Scenario'))}
+                      ·
+                      ${esc(tr(s.difficulty || 'Beginner'))}
+                    </span>
+
+                    <span class="${stat ? 'sim-done-pill' : ''}">
+                      ${stat
+                        ? `✓ ${esc(tr('Best'))} ${stat.best_score}%`
+                        : esc(tr(s.duration || '2 min'))}
+                    </span>
                   </div>
-                  <h4>${esc(s.title)}</h4>
-                  <p>${esc(s.summary || 'Practice safe responses in 3 decisions.')}</p>
-                  <span class="card-link">Start scenario →</span>
+
+                  <h4>${esc(tr(s.title))}</h4>
+
+                  <p>
+                    ${esc(tr(s.summary || 'Practice safe responses in 3 decisions.'))}
+                  </p>
+
+                  <span class="text-button">
+                    ${esc(tr('Start scenario'))} →
+                  </span>
+
                 </div>
               </button>
             `;
@@ -353,10 +567,14 @@ if ($('#simulatorUI')) {
         api('/simulator/attempt',json({scenario:sim.scenario.id,difficulty:sim.scenario.difficulty||'Beginner'})).then(x=>sim.attempt_id=x.attempt_id).catch(err=>toast(err.message));
         renderSimulator();
       });
-      $('#scenarioSearch').oninput = e => { scenarioQuery=e.target.value; renderSimulator(); const field=$('#scenarioSearch'); field.focus(); field.setSelectionRange(field.value.length,field.value.length); };
-      $('#scenarioCategory').onchange = e => { scenarioCategory=e.target.value; renderSimulator(); };
-      $('#scenarioDifficulty').onchange = e => { scenarioDifficulty=e.target.value; renderSimulator(); };
-      $('#customScenarioForm').onsubmit = async e => { e.preventDefault(); const form=e.currentTarget; const status=$('#customScenarioStatus'); const button=form.querySelector('button'); busy(button,true,'Generating'); try { const result=await api('/simulator/generate',json({description:form.description.value,difficulty:form.difficulty.value})); sim={scenario:result.scenario,index:0,score:0,answered:false,complete:false,selected:null,saved:false,attempt_id:null}; const attempt=await api('/simulator/attempt',json({scenario:sim.scenario.id,difficulty:sim.scenario.difficulty}));sim.attempt_id=attempt.attempt_id; status.textContent=`${result.source}. ${result.notice}`; localStorage.setItem('cyberShieldScenarioContext',JSON.stringify({description:result.safe_context,category:sim.scenario.category})); renderSimulator(); } catch(err) { status.textContent=err.message; } finally { busy(button,false); } };
+      const scenarioSearch = $('#scenarioSearch');
+      if (scenarioSearch) scenarioSearch.oninput = e => { scenarioQuery=e.target.value; renderSimulator(); const field=$('#scenarioSearch'); if(field){field.focus();field.setSelectionRange(field.value.length,field.value.length);} };
+      const scenarioCategorySelect=$('#scenarioCategory');
+      if(scenarioCategorySelect) scenarioCategorySelect.onchange = e => { scenarioCategory=e.target.value; renderSimulator(); };
+      const scenarioDifficultySelect=$('#scenarioDifficulty');
+      if(scenarioDifficultySelect) scenarioDifficultySelect.onchange = e => { scenarioDifficulty=e.target.value; renderSimulator(); };
+      const customScenarioForm=$('#customScenarioForm');
+      if(customScenarioForm) customScenarioForm.onsubmit = async e => { e.preventDefault(); const form=e.currentTarget; const status=$('#customScenarioStatus'); const button=form.querySelector('button'); busy(button,true,'Generating'); try { const result=await api('/simulator/generate',json({description:form.description.value,difficulty:form.difficulty.value})); sim={scenario:result.scenario,index:0,score:0,answered:false,complete:false,selected:null,saved:false,attempt_id:null}; const attempt=await api('/simulator/attempt',json({scenario:sim.scenario.id,difficulty:sim.scenario.difficulty}));sim.attempt_id=attempt.attempt_id; status.textContent=`${result.source}. ${result.notice}`; localStorage.setItem('cyberShieldScenarioContext',JSON.stringify({description:result.safe_context,category:sim.scenario.category})); renderSimulator(); } catch(err) { status.textContent=err.message; } finally { busy(button,false); } };
       if (new URLSearchParams(location.search).has('custom')) {
         try { const context=JSON.parse(localStorage.getItem('cyberShieldScenarioContext')||'null'); if(context?.description) $('#customScenarioForm [name="description"]').value=context.description; } catch (_) {}
       }
@@ -364,18 +582,39 @@ if ($('#simulatorUI')) {
     }
 
     const s = sim.scenario;
+
+    /* COMPLETION SCREEN */
     if (sim.complete) {
       const pct = Math.round(sim.score / s.steps.length * 100);
       const color = pct >= 67 ? 'var(--green)' : 'var(--amber)';
       const recommendation = pct === 100 ? 'You consistently chose safe responses. Keep verifying unexpected requests independently and protect authentication codes.' : pct >= 67 ? 'You recognized several warning signs. Review the decisions you missed and pause before sharing information or approving a payment.' : 'Practice spotting urgency, secrecy, and requests for codes or money. Verify through an official channel before acting.';
+
       root.innerHTML = `
-        <div class="sim-title"><h3>${esc(s.title)} — Complete</h3><span>LEARNING SUMMARY</span></div>
+        <div class="sim-title">
+          <h3>${esc(tr(s.title))} — ${esc(tr('Complete'))}</h3>
+          <span>${esc(tr('LEARNING SUMMARY'))}</span>
+        </div>
+
         <div class="result-header" style="margin:22px 0">
-          <div class="meter" style="--score:${pct};--meter-color:${color}" data-score="${pct}%"></div>
+
+          <div class="meter"
+            style="--score:${pct};--meter-color:${color}"
+            data-score="${pct}%">
+          </div>
+
           <div class="risk-label">
-            SAFE DECISION SCORE
-            <b style="color:${color}">${sim.score} of ${s.steps.length} safe decisions</b>
-            <span>Saved to your local SQLite dashboard</span>
+            ${esc(tr('SAFE DECISION SCORE'))}
+
+            <b style="color:${color}">
+              ${sim.score}
+              ${esc(tr('of'))}
+              ${s.steps.length}
+              ${esc(tr('safe decisions'))}
+            </b>
+
+            <span>
+              ${esc(tr('Saved to your local SQLite dashboard'))}
+            </span>
           </div>
         </div>
         <p class="sim-prompt">${esc(recommendation)}</p>
@@ -396,41 +635,163 @@ if ($('#simulatorUI')) {
         api('/simulator/progress', json({ scenario: s.id, score: pct, attempt_id:sim.attempt_id })).catch(err => toast(err.message));
         sim.saved = true;
       }
+
       return;
     }
 
+    /* ACTIVE SCENARIO */
     const step = s.steps[sim.index];
-    const o = sim.selected === null ? null : step.options[sim.selected];
+    const o = sim.selected === null
+      ? null
+      : step.options[sim.selected];
+
     root.innerHTML = `
       <div class="sim-active-head">
-        <img src="${esc(s.image || '/assets/images/feature-simulator.svg')}" alt="${esc(s.title)}" class="sim-active-thumb">
+
+        <img
+          src="${esc(s.image || '/assets/images/feature-simulator.svg')}"
+          alt="${esc(tr(s.title))}"
+          class="sim-active-thumb">
+
         <div style="flex:1">
-          <div class="sim-title"><h3>${esc(s.title)}</h3><span>DECISION ${sim.index + 1} / ${s.steps.length}</span></div>
-          <div class="riskbar"><i style="width:${(sim.index + (sim.answered ? 1 : 0)) / s.steps.length * 100}%;background:linear-gradient(90deg,var(--cyan),var(--blue))"></i></div>
+
+          <div class="sim-title">
+            <h3>${esc(tr(s.title))}</h3>
+
+            <span>
+              ${esc(tr('DECISION'))}
+              ${sim.index + 1} / ${s.steps.length}
+            </span>
+          </div>
+
+          <div class="riskbar">
+            <i style="
+              width:${(sim.index + (sim.answered ? 1 : 0)) / s.steps.length * 100}%;
+              background:linear-gradient(90deg,var(--cyan),var(--blue))">
+            </i>
+          </div>
+
         </div>
       </div>
-      <p class="sim-prompt">${esc(step.prompt)}</p>
-      <p class="fine">${s.difficulty==='Beginner'?'Beginner: look for clear urgency, secrecy, and requests for private information.':s.difficulty==='Advanced'?'Advanced: weigh the sender, channel, requested action, and possible consequences together.':'Intermediate: compare the request with a trusted, independent way to verify it.'}</p>
+      <p class="sim-prompt">${esc(tr(step.prompt))}</p>
+      <p class="fine">${esc(tr(s.difficulty==='Beginner'?'Beginner: look for clear urgency, secrecy, and requests for private information.':s.difficulty==='Advanced'?'Advanced: weigh the sender, channel, requested action, and possible consequences together.':'Intermediate: compare the request with a trusted, independent way to verify it.'))}</p>
       <div class="choice-list">
-        ${step.options.map((x, i) => `<button class="choice sim-choice ${sim.answered && i === sim.selected ? (x.safe ? 'answer-correct' : 'answer-incorrect') : ''}" data-i="${i}" ${sim.answered ? 'disabled' : ''}>${sim.answered && i === sim.selected ? (x.safe ? '<span class="answer-symbol" aria-label="Correct">✓</span> ' : '<span class="answer-symbol" aria-label="Incorrect">✕</span> ') : ''}${esc(x.text)}</button>`).join('')}
+
+        ${step.options.map((x, i) => `
+          <button
+            class="choice sim-choice ${
+              sim.answered && i === sim.selected
+                ? (x.safe ? 'answer-correct' : 'answer-incorrect')
+                : ''
+            }"
+            data-i="${i}"
+            ${sim.answered ? 'disabled' : ''}>
+
+            ${
+              sim.answered && i === sim.selected
+                ? (x.safe
+                    ? '<span class="answer-symbol" aria-label="Correct">✓</span> '
+                    : '<span class="answer-symbol" aria-label="Incorrect">✕</span> ')
+                : ''
+            }
+
+            ${esc(tr(x.text))}
+
+          </button>
+        `).join('')}
+
       </div>
-      ${sim.answered ? `<div class="feedback ${o.safe ? 'good' : 'bad'}" role="status"><b>${o.safe ? '✓ Correct — good choice' : '✕ Incorrect — pause and reconsider'}.</b> ${esc(o.feedback)}</div>` : ''}
+
+      ${
+        sim.answered
+          ? `
+            <div class="feedback ${o.safe ? 'good' : 'bad'}" role="status">
+
+              <b>
+                ${
+                  o.safe
+                    ? `✓ ${esc(tr('Correct — good choice'))}`
+                    : `✕ ${esc(tr('Incorrect — pause and reconsider'))}`
+                }
+              </b>.
+
+              ${esc(tr(o.feedback))}
+
+            </div>
+          `
+          : ''
+      }
+
       <div class="sim-footer">
-        <span class="step-label">${sim.score} SAFE DECISIONS · <button type="button" class="text-button" id="simBack">← All scenarios</button></span>
-        ${sim.answered ? `<button id="simNext" class="btn primary small">${sim.index === s.steps.length - 1 ? 'Finish scenario' : 'Next decision'} →</button>` : ''}
+
+        <span class="step-label">
+
+          ${sim.score}
+          ${esc(tr('SAFE DECISIONS'))}
+          ·
+
+          <button
+            type="button"
+            class="text-button"
+            id="simBack">
+
+            ← ${esc(tr('All scenarios'))}
+
+          </button>
+
+        </span>
+
+        ${
+          sim.answered
+            ? `
+              <button id="simNext" class="btn primary small">
+
+                ${
+                  sim.index === s.steps.length - 1
+                    ? esc(tr('Finish scenario'))
+                    : esc(tr('Next decision'))
+                }
+
+                →
+
+              </button>
+            `
+            : ''
+        }
+
       </div>
     `;
-    $('#simBack').onclick = () => { sim.scenario = null; renderSimulator(); };
-    $$('.sim-choice', root).forEach(b => b.onclick = () => {
-      sim.selected = Number(b.dataset.i);
-      sim.answered = true;
-      if (step.options[sim.selected].safe) sim.score++;
+
+    $('#simBack').onclick = () => {
+      sim.scenario = null;
       renderSimulator();
+    };
+
+    $$('.sim-choice', root).forEach(button => {
+      button.onclick = () => {
+        if (sim.answered) return;
+
+        sim.selected = Number(button.dataset.i);
+        sim.answered = true;
+
+        if (step.options[sim.selected].safe) {
+          sim.score++;
+        }
+
+        renderSimulator();
+      };
     });
+
     if (sim.answered) {
       $('#simNext').onclick = () => {
-        if (sim.index === s.steps.length - 1) sim.complete = true;
-        else { sim.index++; sim.answered = false; sim.selected = null; }
+        if (sim.index === s.steps.length - 1) {
+          sim.complete = true;
+        } else {
+          sim.index++;
+          sim.answered = false;
+          sim.selected = null;
+        }
+
         renderSimulator();
       };
     }
@@ -438,6 +799,7 @@ if ($('#simulatorUI')) {
 
   loadSimulator();
 }
+
 
 if ($('#scamReportForm')) {
   $('#scamReportForm').onsubmit = async e => {
@@ -485,7 +847,9 @@ if ($('#adminMetrics')) {
   refreshAdmin();
 }
 
+
 /* ---------------- ATTACK CHAIN VISUALIZER PAGE ---------------- */
+
 if ($('#chainNodes')) {
   let chain = [];
   let chainIndex = 0;
@@ -494,7 +858,11 @@ if ($('#chainNodes')) {
 
   async function loadChain() {
     const type = $('#chainType').value;
-    $$('.pill-tab[data-chain]').forEach(p => p.classList.toggle('active', p.dataset.chain === type));
+
+    $$('.pill-tab[data-chain]').forEach(p => {
+      p.classList.toggle('active', p.dataset.chain === type);
+    });
+
     try {
       chain = await api(`/attack-chain?type=${encodeURIComponent(type)}`);
       chainIndex = 0;
@@ -509,67 +877,98 @@ if ($('#chainNodes')) {
 
   function renderChain() {
     const nodes = $('#chainNodes');
+
     nodes.innerHTML = chain.map((x, i) => `
       <div class="chain-node ${i === chainIndex ? 'active' : ''} ${i < chainIndex ? 'done' : ''}" data-i="${i}">
         <div class="node-dot">${i < chainIndex ? '✓' : i + 1}</div>
-        <strong>${esc(x.title)}</strong>
+        <strong>${esc(t(x.title))}</strong>
       </div>
     `).join('');
-    $$('.chain-node', nodes).forEach(n => n.onclick = () => { chainIndex = Number(n.dataset.i); renderChain(); });
+
+    $$('.chain-node', nodes).forEach(n => {
+      n.onclick = () => {
+        chainIndex = Number(n.dataset.i);
+        renderChain();
+      };
+    });
 
     const x = chain[chainIndex];
-    $('#chainProgress').textContent = `STAGE ${chainIndex + 1} / ${chain.length}`;
+
+    $('#chainProgress').textContent =
+      `${t('STAGE')} ${chainIndex + 1} / ${chain.length}`;
+
     $('#chainPrev').disabled = chainIndex === 0;
     $('#chainNext').disabled = chainIndex === chain.length - 1;
     const riskClass = x.risk_level === 'Critical' ? 'Critical' : x.risk_level === 'High' ? 'High' : x.risk_level === 'Medium' ? 'Medium' : 'Low';
     $('#chainDetail').innerHTML = `
       <div class="chain-detail-head">
-        <h3>Stage ${chainIndex + 1}: ${esc(x.title)}</h3>
-        <span class="risk-pill risk-${riskClass}">${esc(x.risk_level || 'Elevated')} Escalation</span>
+        <h3>${esc(t('Stage'))} ${chainIndex + 1}: ${esc(t(x.title))}</h3>
+        <span class="risk-pill risk-${riskClass}">
+          ${esc(t(x.risk_level || 'Elevated'))} ${esc(t('Escalation'))}
+        </span>
       </div>
-      <p style="color:#d6e2f5;margin:0 0 10px">${esc(x.explanation)}</p>
-      ${x.example ? `<div class="chain-example">Example tactic: ${esc(x.example)}</div>` : ''}
-      ${currentRiskStage===chainIndex+1 ? '<div class="chain-current-risk">Possible current risk stage · educational estimate, not a confirmed diagnosis.</div>' : ''}
+
+      <p style="color:#d6e2f5;margin:0 0 10px">
+        ${esc(t(x.explanation))}
+      </p>
+
+      ${x.example ? `
+        <div class="chain-example">
+          ${esc(t('Example tactic:'))} ${esc(t(x.example))}
+        </div>
+      ` : ''}
+
       <div class="chain-split">
-        <div class="chain-box warn"><b>Warning sign:</b><br>${esc(x.warning)}</div>
-        <div class="chain-box safe"><b>Green · Prevention checkpoint:</b><br>${esc(x.checkpoint || x.prevention)}</div>
-        ${x.avoid ? `<div class="chain-box warn"><b>What to avoid:</b><br>${esc(x.avoid)}</div>` : ''}
-        ${x.safe_next_steps ? `<div class="chain-box safe"><b>Safe next steps:</b><br>${esc(x.safe_next_steps)}</div>` : ''}
+        <div class="chain-box warn">
+          <b>${esc(t('Warning sign:'))}</b><br>
+          ${esc(t(x.warning))}
+        </div>
+
+        <div class="chain-box safe">
+          <b>${esc(t('Prevention checkpoint:'))}</b><br>
+          ${esc(t(x.prevention))}
+        </div>
       </div>
     `;
     $('#practiceChain').href = `/simulator?scenario=${encodeURIComponent($('#chainType').value)}`;
     $('#analyzeMessageLink').href = `/detector?context=1`;
   }
 
-  async function fillCategories() {
-    try {
-      const scenarios=await api('/simulator/scenarios');
-      const select=$('#chainType');
-      for (const s of scenarios) if (![...select.options].some(o=>o.value===s.id)) select.add(new Option(`${s.title} · ${s.category}`,s.id));
-      const requestedType=new URLSearchParams(location.search).get('type');
-      if(requestedType && [...select.options].some(o=>o.value===requestedType)) select.value=requestedType;
-      $('#chainSearch').oninput=e=>{const q=e.target.value.toLowerCase();for(const option of select.options) option.hidden=!!q&&!option.textContent.toLowerCase().includes(q);};
-    } catch (_) { /* The three legacy chains remain available offline. */ }
+  const requestedType = new URLSearchParams(location.search).get('type');
+
+  if (requestedType && ['phishing', 'kyc', 'arrest'].includes(requestedType)) {
+    $('#chainType').value = requestedType;
   }
 
-  $$('.pill-tab[data-chain]').forEach(p => p.onclick = () => { $('#chainType').value = p.dataset.chain; loadChain(); });
+  $$('.pill-tab[data-chain]').forEach(p => {
+    p.onclick = () => {
+      $('#chainType').value = p.dataset.chain;
+      loadChain();
+    };
+  });
+
   $('#chainType').onchange = loadChain;
-  $('#analyzeChain').onclick = async e => {
-    const input=$('#chainDescription').value.trim(); if(!input){$('#chainAssessment').textContent='Describe a situation to build a custom chain.';return;}
-    busy(e.currentTarget,true,'Analyzing');
-    try { const result=await api('/attack-chain/analyze',json({description:input})); chain=result.chain;chainIndex=0;currentRiskStage=result.current_risk_stage;chainContext=result.safe_context;$('#chainAssessment').textContent=`${result.category} · ${result.assessment} · ${result.source}${currentRiskStage ? ` · Possible current stage ${currentRiskStage} of 6` : ''}`; renderChain(); if(result.immediate_actions?.length) $('#chainAssessment').textContent += ` · Immediate steps: ${result.immediate_actions.join(' ')}`; window.cyberShieldChatContext={kind:'incident_assessment',description:result.safe_context,category:result.category,assessment:result.assessment};
-      $('#practiceChain').href='/simulator?custom=1'; localStorage.setItem('cyberShieldScenarioContext',JSON.stringify({description:result.safe_context,category:result.category}));
-    } catch(err){$('#chainAssessment').textContent=err.message;} finally{busy(e.currentTarget,false);}
+
+  $('#chainPrev').onclick = () => {
+    chainIndex = Math.max(0, chainIndex - 1);
+    renderChain();
   };
-  $('#clearChainInput').onclick=()=>{$('#chainDescription').value='';$('#chainAssessment').textContent='';loadChain();};
-  $('#askChainAi').onclick=()=>{window.cyberShieldChatContext={kind:'attack_chain',scenario:chainContext,stage:chain[chainIndex]?.title};$('#chatToggle')?.click();};
-  $('#chainPrev').onclick = () => { chainIndex = Math.max(0, chainIndex - 1); renderChain(); };
-  $('#chainNext').onclick = () => { chainIndex = Math.min(chain.length - 1, chainIndex + 1); renderChain(); };
-  $('#chainReset').onclick = () => { chainIndex = 0; renderChain(); };
-  fillCategories().then(()=>loadChain());
+
+  $('#chainNext').onclick = () => {
+    chainIndex = Math.min(chain.length - 1, chainIndex + 1);
+    renderChain();
+  };
+
+  $('#chainReset').onclick = () => {
+    chainIndex = 0;
+    renderChain();
+  };
+
+  loadChain();
 }
 
 /* ---------------- PERMISSION MAPPER PAGE ---------------- */
+
 if ($('#permissionCards')) {
   const PERM_ICONS = {
     camera: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
@@ -594,52 +993,97 @@ if ($('#permissionCards')) {
     $('#permissionCards').innerHTML = perms.map(p => `
       <label class="permission-card">
         <input type="checkbox" value="${esc(p.id)}">
+
         <div class="perm-card-top">
           <span class="perm-icon">${PERM_ICONS[p.icon] || '◉'}</span>
-          <strong>${esc(p.name)}</strong>
+          <strong>${esc(t(p.name))}</strong>
         </div>
-        <span class="sev-tag sev-${esc(p.severity || 'Standard')}">${esc(p.severity || 'Standard')}</span>
-        <small>${esc(p.allows)}</small>
+
+        <span class="sev-tag sev-${esc(p.severity || 'Standard')}">
+          ${esc(t(p.severity || 'Standard'))}
+        </span>
+
+        <small>${esc(t(p.allows))}</small>
       </label>
     `).join('');
   }).catch(e => toast(e.message));
 
   async function runPermissionAnalysis(btn = null) {
     const ids = $$('#permissionCards input:checked').map(x => x.value);
+
     busy(btn, true, 'Reviewing');
+
     try {
       const r = await api('/permissions/analyze', json({ permissions: ids }));
+
       const comboHtml = (r.combination_warnings && r.combination_warnings.length)
-        ? r.combination_warnings.map(w => `<div class="combo-warn"><b>Combination alert:</b> ${esc(w)}</div>`).join('')
+        ? r.combination_warnings.map(w => `
+            <div class="combo-warn">
+              <b>${esc(t('Combination alert:'))}</b> ${esc(t(w))}
+            </div>
+          `).join('')
         : '';
+
       $('#permissionResult').innerHTML = `
         <div class="perm-result">
-          <div class="eyebrow">COMBINED AWARENESS INDICATOR</div>
-          <h3 style="margin:6px 0">${r.risk} / 100 · ${esc(r.category)}</h3>
+          <div class="eyebrow">${esc(t('COMBINED AWARENESS INDICATOR'))}</div>
+
+          <h3 style="margin:6px 0">
+            ${r.risk} / 100 · ${esc(t(r.category))}
+          </h3>
+
           <div class="riskbar"><i style="width:${r.risk}%"></i></div>
-          <p style="font-size:11.5px;color:var(--muted)">${esc(r.recommendation)}</p>
+
+          <p style="font-size:11.5px;color:var(--muted)">
+            ${esc(t(r.recommendation))}
+          </p>
+
           ${comboHtml}
+
           ${r.permissions.map(p => `
             <article>
-              <h4>${esc(p.name)}</h4>
-              <p><b>Allows:</b> ${esc(p.allows)} <b>Legitimate use:</b> ${esc(p.legit)}</p>
-              <p><b>Possible misuse:</b> ${esc(p.risk)}</p>
-              <p><b>Safety:</b> ${esc(p.tip)}</p>
+              <h4>${esc(t(p.name))}</h4>
+
+              <p>
+                <b>${esc(t('Allows:'))}</b> ${esc(t(p.allows))}
+                <b>${esc(t('Legitimate use:'))}</b> ${esc(t(p.legit))}
+              </p>
+
+              <p>
+                <b>${esc(t('Possible misuse:'))}</b> ${esc(t(p.risk))}
+              </p>
+
+              <p>
+                <b>${esc(t('Safety:'))}</b> ${esc(t(p.tip))}
+              </p>
             </article>
-          `).join('') || '<p>No permissions selected. Select cards to see individual explanations.</p>'}
+          `).join('') || `
+            <p>${esc(t('No permissions selected. Select cards to see individual explanations.'))}</p>
+          `}
+
           <div class="btn-row">
-            <button type="button" class="btn ghost small" id="askAiPerm">Ask AI about these permissions ↗</button>
+            <button type="button" class="btn ghost small" id="askAiPerm">
+              ${esc(t('Ask AI about these permissions ↗'))}
+            </button>
           </div>
-          <p style="font-size:10.5px;color:var(--muted);margin-top:12px">${esc(r.disclaimer)}</p>
+
+          <p style="font-size:10.5px;color:var(--muted);margin-top:12px">
+            ${esc(t(r.disclaimer))}
+          </p>
         </div>
       `;
+
       window.cyberShieldChatContext = {
         kind: 'permission_analysis',
         risk: r.risk,
         category: r.category,
         permissions: r.permissions.map(x => x.name),
       };
-      $('#askAiPerm')?.addEventListener('click', () => openChatWithPrompt('Are these app permissions risky together?'));
+
+      $('#askAiPerm')?.addEventListener('click', () => {
+        openChatWithPrompt('Are these app permissions risky together?');
+      });
+
     } catch (err) {
       toast(err.message);
     } finally {
@@ -647,24 +1091,43 @@ if ($('#permissionCards')) {
     }
   }
 
-  $$('[data-preset]').forEach(btn => btn.addEventListener('click', () => {
-    $$('[data-preset]').forEach(b => b.classList.toggle('active', b === btn));
-    const list = PRESETS[btn.dataset.preset] || [];
-    $$('#permissionCards input').forEach(cb => { cb.checked = list.includes(cb.value); });
-    runPermissionAnalysis($('#analyzePermissions'));
-  }));
+  $$('[data-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      $$('[data-preset]').forEach(b => b.classList.toggle('active', b === btn));
+
+      const list = PRESETS[btn.dataset.preset] || [];
+
+      $$('#permissionCards input').forEach(cb => {
+        cb.checked = list.includes(cb.value);
+      });
+
+      runPermissionAnalysis($('#analyzePermissions'));
+    });
+  });
 
   $('#resetPermissions').onclick = () => {
     $$('[data-preset]').forEach(b => b.classList.remove('active'));
-    $$('#permissionCards input').forEach(x => { x.checked = false; });
+
+    $$('#permissionCards input').forEach(x => {
+      x.checked = false;
+    });
+
     window.cyberShieldChatContext = null;
-    $('#permissionResult').innerHTML = '<div class="empty-state">Selection cleared. Choose permissions to review their consequences.</div>';
+
+    $('#permissionResult').innerHTML = `
+      <div class="empty-state">
+        ${esc(t('Selection cleared. Choose permissions to review their consequences.'))}
+      </div>
+    `;
   };
 
-  $('#analyzePermissions').onclick = e => runPermissionAnalysis(e.currentTarget);
+  $('#analyzePermissions').onclick = e => {
+    runPermissionAnalysis(e.currentTarget);
+  };
 }
 
 /* ---------------- LEARN & QUIZ PAGE ---------------- */
+
 if ($('#quiz')) {
   let quizQuestions = [];
 
@@ -672,21 +1135,34 @@ if ($('#quiz')) {
     api('/dashboard').then(d => {
       const doneSet = new Set(d.completed_lessons || []);
       const badge = $('#lessonProgressBadge');
-      if (badge) badge.textContent = `${doneSet.size} / ${d.lessons_total || 6} lessons completed`;
+
+      if (badge) {
+        badge.replaceChildren(
+          document.createTextNode(`${doneSet.size} / ${d.lessons_total || 6} `),
+          document.createTextNode(t('lessons completed'))
+        );
+      }
+
       $$('[data-status]').forEach(el => {
         const isDone = doneSet.has(el.dataset.status);
-        el.textContent = isDone ? 'Completed ✓' : 'Open';
+
+        el.textContent = isDone ? t('Completed ✓') : t('Open');
         el.classList.toggle('done', isDone);
       });
     }).catch(() => {});
   }
+
   syncLessons();
 
   $$('.lesson-visual-grid details').forEach(details => {
     details.addEventListener('toggle', async () => {
       if (!details.open) return;
+
       try {
-        await api('/learning/progress', json({ lesson: details.dataset.lesson }));
+        await api('/learning/progress', json({
+          lesson: details.dataset.lesson
+        }));
+
         syncLessons();
       } catch (err) {
         toast(err.message);
@@ -696,53 +1172,98 @@ if ($('#quiz')) {
 
   function renderQuiz() {
     const root = $('#quiz');
+
     root.innerHTML = quizQuestions.map((q, i) => `
       <div class="quiz-item">
-        ${q.topic ? `<span class="quiz-topic">${esc(q.topic)}</span>` : ''}
-        <h4>${i + 1}. ${esc(q.q)}</h4>
-        ${q.options.map((o, j) => `<label class="quiz-option"><input type="radio" name="q${i}" value="${j}"> ${esc(o)}</label>`).join('')}
+        ${q.topic ? `<span class="quiz-topic">${esc(t(q.topic))}</span>` : ''}
+
+        <h4>${i + 1}. ${esc(t(q.q))}</h4>
+
+        ${q.options.map((o, j) => `
+          <label class="quiz-option">
+            <input type="radio" name="q${i}" value="${j}">
+            ${esc(t(o))}
+          </label>
+        `).join('')}
       </div>
     `).join('') + `
       <div class="btn-row">
-        <button class="btn primary" id="submitQuiz">Check answers →</button>
-        <button class="btn ghost small" id="resetQuiz" type="button">Restart quiz ↺</button>
+        <button class="btn primary" id="submitQuiz">
+          ${esc(t('Check answers →'))}
+        </button>
+
+        <button class="btn ghost small" id="resetQuiz" type="button">
+          ${esc(t('Restart quiz ↺'))}
+        </button>
       </div>
+
       <div id="quizResult" style="margin-top:16px"></div>
     `;
 
     $('#resetQuiz').onclick = renderQuiz;
-    $$('.quiz-option input', root).forEach(input => input.addEventListener('change', () => {
-      const item = input.closest('.quiz-item');
-      $$('.quiz-option', item).forEach(option => {
-        option.classList.remove('answer-correct', 'answer-incorrect');
-        option.querySelector('.answer-status')?.remove();
+
+    $$('.quiz-option input', root).forEach(input => {
+      input.addEventListener('change', () => {
+        const item = input.closest('.quiz-item');
+
+        $$('.quiz-option', item).forEach(option => {
+          option.classList.remove('answer-correct', 'answer-incorrect');
+          option.querySelector('.answer-status')?.remove();
+        });
       });
-    }));
+    });
+
     $('#submitQuiz').onclick = async e => {
       const answers = quizQuestions.map((_, i) => {
         const a = $(`input[name="q${i}"]:checked`);
         return a ? Number(a.value) : -1;
       });
-      if (answers.includes(-1)) { toast('Please answer all four questions.'); return; }
+
+      if (answers.includes(-1)) {
+        toast('Please answer all four questions.');
+        return;
+      }
+
       busy(e.currentTarget, true, 'Checking');
+
       try {
         const r = await api('/quiz/submit', json({ answers }));
+
         $$('.quiz-item', root).forEach((item, i) => {
           const selected = item.querySelector(`input[value="${answers[i]}"]`)?.closest('.quiz-option');
+
           if (!selected) return;
+
           selected.classList.remove('answer-correct', 'answer-incorrect');
           selected.querySelector('.answer-status')?.remove();
+
           const correct = r.feedback[i].correct;
+
           selected.classList.add(correct ? 'answer-correct' : 'answer-incorrect');
+
           const status = document.createElement('span');
           status.className = 'answer-status';
-          status.textContent = correct ? '✓ Correct' : '✕ Incorrect';
+          status.textContent = correct ? t('✓ Correct') : t('✕ Incorrect');
+
           selected.append(status);
         });
+
         $('#quizResult').innerHTML = `
-          <h3 style="margin:0 0 10px">${r.score} / ${r.total} correct · ${r.percent}%</h3>
-          ${r.feedback.map((f, i) => `<p class="quiz-feedback ${f.correct ? 'ok' : 'no'}"><strong>${f.correct ? '✓ Correct' : '✕ Incorrect'} · Question ${i + 1}:</strong> ${esc(f.why)}</p>`).join('')}
+          <h3 style="margin:0 0 10px">
+            ${r.score} / ${r.total} ${esc(t('correct'))} · ${r.percent}%
+          </h3>
+
+          ${r.feedback.map((f, i) => `
+            <p class="quiz-feedback ${f.correct ? 'ok' : 'no'}">
+              <strong>
+                ${f.correct ? '✓ ' + esc(t('Correct')) : '✕ ' + esc(t('Incorrect'))}
+                · ${esc(t('Question'))} ${i + 1}:
+              </strong>
+              ${esc(t(f.why))}
+            </p>
+          `).join('')}
         `;
+
       } catch (err) {
         toast(err.message);
       } finally {
@@ -751,10 +1272,18 @@ if ($('#quiz')) {
     };
   }
 
-  api('/quiz').then(q => { quizQuestions = q; renderQuiz(); }).catch(e => { $('#quiz').textContent = e.message; });
+  api('/quiz')
+    .then(q => {
+      quizQuestions = q;
+      renderQuiz();
+    })
+    .catch(e => {
+      $('#quiz').textContent = e.message;
+    });
 }
 
 /* ---------------- DASHBOARD PAGE ---------------- */
+
 if ($('#dashboardContent')) {
   let latestDashboard = null;
 
@@ -765,30 +1294,54 @@ if ($('#dashboardContent')) {
       ['High', breakdown.High || 0, '#ff9f6b'],
       ['Critical', breakdown.Critical || 0, '#ff6b83'],
     ];
+
     const total = entries.reduce((acc, [, v]) => acc + v, 0);
     const r = 46;
     const c = 2 * Math.PI * r;
+
     let offset = 0;
-    const circles = total ? entries.map(([, val, color]) => {
-      if (!val) return '';
-      const len = (val / total) * c;
-      const seg = `<circle cx="62" cy="62" r="${r}" fill="none" stroke="${color}" stroke-width="16" stroke-dasharray="${len} ${c}" stroke-dashoffset="${-offset}" transform="rotate(-90 62 62)"/>`;
-      offset += len;
-      return seg;
-    }).join('') : `<circle cx="62" cy="62" r="${r}" fill="none" stroke="#22314f" stroke-width="16"/>`;
+
+    const circles = total
+      ? entries.map(([, val, color]) => {
+          if (!val) return '';
+
+          const len = (val / total) * c;
+
+          const seg = `
+            <circle cx="62" cy="62" r="${r}"
+              fill="none"
+              stroke="${color}"
+              stroke-width="16"
+              stroke-dasharray="${len} ${c}"
+              stroke-dashoffset="${-offset}"
+              transform="rotate(-90 62 62)"/>
+          `;
+
+          offset += len;
+          return seg;
+        }).join('')
+      : `
+        <circle cx="62" cy="62" r="${r}"
+          fill="none" stroke="#22314f" stroke-width="16"/>
+      `;
 
     return `
       <div class="donut-wrap">
-        <svg width="124" height="124" viewBox="0 0 124 124" aria-label="Risk distribution chart">
+        <svg width="124" height="124" viewBox="0 0 124 124" aria-label="${esc(t('Risk distribution chart'))}">
           <circle cx="62" cy="62" r="${r}" fill="none" stroke="#18253f" stroke-width="16"/>
           ${circles}
+
           <text x="62" y="59" text-anchor="middle" fill="#eef3ff" font-size="19" font-weight="800">${total}</text>
-          <text x="62" y="75" text-anchor="middle" fill="#9aa8bd" font-size="9">SCANS</text>
+          <text x="62" y="75" text-anchor="middle" fill="#9aa8bd" font-size="9">${esc(t('SCANS'))}</text>
         </svg>
+
         <div class="donut-legend">
           ${entries.map(([name, val, color]) => `
             <div class="donut-legend-row">
-              <span><i class="dot" style="background:${color}"></i>${name}</span>
+              <span>
+                <i class="dot" style="background:${color}"></i>
+                ${esc(t(name))}
+              </span>
               <b>${val}</b>
             </div>
           `).join('')}
@@ -801,14 +1354,21 @@ if ($('#dashboardContent')) {
     const r = 30;
     const c = 2 * Math.PI * r;
     const dash = (Math.max(0, Math.min(100, pct)) / 100) * c;
+
     return `
       <div class="mastery-item">
         <svg width="76" height="76" viewBox="0 0 76 76">
           <circle cx="38" cy="38" r="${r}" fill="none" stroke="#1b2945" stroke-width="7"/>
-          <circle cx="38" cy="38" r="${r}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${dash} ${c}" transform="rotate(-90 38 38)"/>
+
+          <circle cx="38" cy="38" r="${r}" fill="none"
+            stroke="${color}" stroke-width="7" stroke-linecap="round"
+            stroke-dasharray="${dash} ${c}"
+            transform="rotate(-90 38 38)"/>
+
           <text x="38" y="42" text-anchor="middle" fill="#eef3ff" font-size="14" font-weight="800">${pct}%</text>
         </svg>
-        <small>${esc(label)}</small>
+
+        <small>${esc(t(label))}</small>
       </div>
     `;
   }
@@ -816,8 +1376,12 @@ if ($('#dashboardContent')) {
   async function refreshDashboard() {
     try {
       const d = await api('/dashboard');
+
       latestDashboard = d;
-      const lessonPct = d.lessons_total ? Math.round((d.lessons_completed / d.lessons_total) * 100) : 0;
+
+      const lessonPct = d.lessons_total
+        ? Math.round((d.lessons_completed / d.lessons_total) * 100)
+        : 0;
 
       $('#dashboardContent').innerHTML = `
         <div class="kpi-grid">
@@ -832,11 +1396,13 @@ if ($('#dashboardContent')) {
 
         <div class="charts-row">
           <div class="panel chart-card">
-            <h3>Scam Risk Distribution</h3>
+            <h3>${esc(t('Scam Risk Distribution'))}</h3>
             ${renderDonut(d.risk_breakdown || {})}
           </div>
+
           <div class="panel chart-card">
-            <h3>Learning Readiness Rings</h3>
+            <h3>${esc(t('Learning Readiness Rings'))}</h3>
+
             <div class="mastery-rings">
               ${renderRing(lessonPct, 'Lessons Opened', '#50e1e5')}
               ${renderRing(d.simulator_average || 0, 'Simulator Safe %', '#a78bfa')}
@@ -847,62 +1413,103 @@ if ($('#dashboardContent')) {
 
         <div class="dash-history-grid">
           <div class="panel dash-history">
-            <h3>Recent analysis history</h3>
+            <h3>${esc(t('Recent analysis history'))}</h3>
+
             ${d.history.length ? `
               <table>
-                <thead><tr><th>TYPE</th><th>EXCERPT</th><th>LANG</th><th>RISK</th><th>WHEN</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th>${esc(t('TYPE'))}</th>
+                    <th>${esc(t('EXCERPT'))}</th>
+                    <th>${esc(t('LANG'))}</th>
+                    <th>${esc(t('RISK'))}</th>
+                    <th>${esc(t('WHEN'))}</th>
+                  </tr>
+                </thead>
+
                 <tbody>
                   ${d.history.map(h => `
                     <tr>
-                      <td>${esc(h.kind)}</td>
-                      <td>${esc(h.input.slice(0, 62))}${h.input.length > 62 ? '…' : ''}</td>
+                      <td>${esc(t(h.kind))}</td>
+                      <td data-i18n-ignore>${esc(h.input.slice(0, 62))}${h.input.length > 62 ? '…' : ''}</td>
                       <td>${esc(h.language || '—')}</td>
-                      <td><span class="risk-pill risk-${esc(h.category)}">${esc(h.category)} · ${h.score}</span></td>
+                      <td>
+                        <span class="risk-pill risk-${esc(h.category)}">
+                          ${esc(t(h.category))} · ${h.score}
+                        </span>
+                      </td>
                       <td>${esc(h.created_at)}</td>
                     </tr>
                   `).join('')}
                 </tbody>
               </table>
-            ` : '<p class="fine">No scans recorded yet. Try analyzing a sample message on the Scam Detector page.</p>'}
+            ` : `
+              <p class="fine">
+                ${esc(t('No scans recorded yet. Try analyzing a sample message on the Scam Detector page.'))}
+              </p>
+            `}
           </div>
 
           <div class="panel">
-            <h3 style="margin:0 0 12px;font-size:15px">Recent activities</h3>
+            <h3 style="margin:0 0 12px;font-size:15px">
+              ${esc(t('Recent activities'))}
+            </h3>
+
             <div class="timeline-list">
               ${d.activities.length ? d.activities.map(a => `
                 <div class="timeline-item">
-                  <b>${esc(a.kind)}</b>
-                  <span>${esc(a.detail)}</span><br>
+                  <b>${esc(t(a.kind))}</b>
+                  <span>${esc(t(a.detail))}</span><br>
                   <small>${esc(a.created_at)}</small>
                 </div>
-              `).join('') : '<p class="fine">Quiz, simulator, permission, and lesson events appear here.</p>'}
+              `).join('') : `
+                <p class="fine">
+                  ${esc(t('Quiz, simulator, permission, and lesson events appear here.'))}
+                </p>
+              `}
             </div>
           </div>
         </div>
       `;
+
     } catch (e) {
-      $('#dashboardContent').innerHTML = `<div class="panel">Dashboard unavailable: ${esc(e.message)}</div>`;
+      $('#dashboardContent').innerHTML = `
+        <div class="panel">
+          ${esc(t('Dashboard unavailable:'))} ${esc(e.message)}
+        </div>
+      `;
     }
   }
 
   $('#refreshDashboard')?.addEventListener('click', refreshDashboard);
+
   $('#exportDashboard')?.addEventListener('click', () => {
     if (!latestDashboard) return;
-    const blob = new Blob([JSON.stringify(latestDashboard, null, 2)], { type: 'application/json' });
+
+    const blob = new Blob(
+      [JSON.stringify(latestDashboard, null, 2)],
+      { type: 'application/json' }
+    );
+
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'cybershield-dashboard-report.json';
     a.click();
+
     toast('Dashboard summary exported as JSON.');
   });
+
   $('#resetDashboard')?.addEventListener('click', async () => {
     try {
       await api('/dashboard/reset', { method: 'POST' });
+
       toast('Local demo records cleared.');
       refreshDashboard();
+
     } catch (err) {
       toast(err.message);
     }
   });
+
   refreshDashboard();
 }

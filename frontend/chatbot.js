@@ -1,10 +1,11 @@
 (() => {
  const widget=document.querySelector('#chatbot'), toggle=document.querySelector('#chatToggle'), panel=document.querySelector('#chatPanel');
+ const t=text=>window.CyberShieldI18n?.t(text)??text;
  const close=document.querySelector('#chatClose'), fresh=document.querySelector('#chatNew'), form=document.querySelector('#chatForm'), input=document.querySelector('#chatInput');
  const log=document.querySelector('#chatMessages'), sendButton=document.querySelector('#chatSend'), language=document.querySelector('#chatLanguage'), count=document.querySelector('#chatCount');
  let conversationId=null, pending=false;
  const uid=()=>crypto.randomUUID();
- const welcome=()=>`<div class="chat-welcome"><p>Hello! I'm CyberShield AI, your personal Cyber Safety Assistant.</p><p>Have a question about an online scam, suspicious message, digital fraud or cybersecurity? I'm here to help.</p><p>Ask me anything!</p><div class="chat-prompts"><button type="button" data-prompt="How can I identify a phishing message?">How can I identify a phishing message?</button><button type="button" data-prompt="What should I do if someone threatens me with digital arrest?">What should I do about a digital arrest threat?</button><button type="button" data-prompt="Is it safe to share my OTP?">Is it safe to share my OTP?</button><button type="button" data-prompt="How do I identify a malicious application?">How do I identify a malicious app?</button><button type="button" data-prompt="How does CyberShield detect scams?">How does CyberShield detect scams?</button></div></div>`;
+ const welcome=()=>`<div class="chat-welcome"><p>${t("Hello! I'm CyberShield AI, your personal Cyber Safety Assistant.")}</p><p>${t("Have a question about an online scam, suspicious message, digital fraud or cybersecurity? I'm here to help.")}</p><p>${t('Ask me anything!')}</p><div class="chat-prompts"><button type="button" data-prompt="How can I identify a phishing message?">${t('How can I identify a phishing message?')}</button><button type="button" data-prompt="What should I do if someone threatens me with digital arrest?">${t('What should I do about a digital arrest threat?')}</button><button type="button" data-prompt="Is it safe to share my OTP?">${t('Is it safe to share my OTP?')}</button><button type="button" data-prompt="How do I identify a malicious application?">${t('How do I identify a malicious app?')}</button><button type="button" data-prompt="How does CyberShield detect scams?">${t('How does CyberShield detect scams?')}</button></div></div>`;
  const scrollBottom=()=>{log.scrollTop=log.scrollHeight};
  function show(open){panel.hidden=!open;widget.classList.toggle('is-open',open);toggle.setAttribute('aria-expanded',String(open));if(open)input.focus()}
  function inline(parent,text){
@@ -31,10 +32,10 @@
   flushParagraph();closeList();
  }
  function row(role,label){const wrap=document.createElement('div');wrap.className=`chat-row ${role}`;const meta=document.createElement('div');meta.className='chat-meta';meta.textContent=label;const bubble=document.createElement('div');bubble.className='chat-bubble';wrap.append(meta,bubble);log.append(wrap);return{wrap,bubble}}
- function addUser(text){const {bubble}=row('user','You');bubble.textContent=text;scrollBottom()}
+ function addUser(text){const {bubble}=row('user',t('You'));bubble.dataset.i18nIgnore='true';bubble.textContent=text;scrollBottom()}
  function addAssistant(text,source,notice){const {bubble}=row('assistant',source==='groq'?'CyberShield AI · Groq':'CyberShield AI · Local guidance');if(notice){const n=document.createElement('div');n.className='chat-notice';n.textContent=notice;bubble.append(n)}renderMarkdown(bubble,text);scrollBottom()}
- function addTyping(){const {wrap,bubble}=row('assistant','CyberShield AI is thinking');bubble.classList.add('chat-typing');bubble.innerHTML='<i></i><i></i><i></i>';scrollBottom();return wrap}
- function addError(message,text,requestId){const {bubble}=row('assistant','Could not get a reply');const detail=document.createElement('div');detail.className='chat-error';detail.textContent=message;bubble.append(detail);const retry=document.createElement('button');retry.className='chat-retry';retry.type='button';retry.textContent='Retry';retry.onclick=()=>sendChat(text,requestId,true);bubble.append(retry);scrollBottom()}
+ function addTyping(){const {wrap,bubble}=row('assistant',t('CyberShield AI is thinking'));bubble.classList.add('chat-typing');bubble.innerHTML='<i></i><i></i><i></i>';scrollBottom();return wrap}
+ function addError(message,text,requestId){const {bubble}=row('assistant',t('Could not get a reply'));const detail=document.createElement('div');detail.className='chat-error';detail.textContent=t(message);bubble.append(detail);const retry=document.createElement('button');retry.className='chat-retry';retry.type='button';retry.textContent=t('Retry');retry.onclick=()=>sendChat(text,requestId,true);bubble.append(retry);scrollBottom()}
  async function sendChat(text,requestId=uid(),alreadyShown=false){
   const clean=String(text||'').trim();if(!clean||pending)return;
   if(!alreadyShown)addUser(clean);pending=true;sendButton.disabled=true;input.disabled=true;const typing=addTyping();
@@ -45,6 +46,9 @@
   }catch(error){typing.remove();addError(error.message,clean,requestId)}
   finally{pending=false;sendButton.disabled=false;input.disabled=false;input.focus()}
  }
+ const storedLanguage=localStorage.getItem('cybershield-language');
+ if(storedLanguage&&['en','kn','hi'].includes(storedLanguage))language.value=storedLanguage;
+ window.addEventListener('cybershield:languagechange',event=>{if(['en','kn','hi'].includes(event.detail?.language))language.value=event.detail.language;});
  toggle.addEventListener('click',()=>show(true));close.addEventListener('click',()=>show(false));
  log.addEventListener('click',event=>{const prompt=event.target.closest('[data-prompt]');if(!prompt)return;input.value=prompt.dataset.prompt;count.textContent=`${input.value.length} / 4000`;input.focus()});
  input.addEventListener('input',()=>{count.textContent=`${input.value.length} / 4000`});

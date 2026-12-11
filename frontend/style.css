@@ -89,7 +89,7 @@ a:focus-visible, button:focus-visible, select:focus-visible, textarea:focus-visi
 .brand { font-weight: 800; font-size: 20px; white-space: nowrap; letter-spacing: -0.6px; }
 .brand > span:last-child { color: var(--cyan); }
 .brandmark { color: var(--cyan); margin-right: 7px; font-size: 22px; filter: drop-shadow(0 0 10px rgba(80, 225, 229, 0.65)); }
-.topbar nav { display: flex; gap: 18px; align-items: center; flex: 1; flex-wrap: wrap; }
+.topbar nav { display: flex; gap: clamp(7px, .85vw, 14px); align-items: center; flex: 1 1 auto; flex-wrap: nowrap; min-width: 0; }
 .topbar nav a, .footer-row a { font-size: 12.5px; color: #aebad0; transition: 0.2s; position: relative; padding: 8px 0; white-space: nowrap; }
 .topbar nav a:hover, .topbar nav a.active, .footer-row a:hover { color: var(--cyan); }
 .topbar nav a:after {
@@ -856,6 +856,44 @@ footer { border-top: 1px solid var(--line); padding: 26px 0; background: #080d18
   .kpi-grid { grid-template-columns: repeat(3, 1fr); }
   .workflow-banner, .charts-row, .dash-history-grid { grid-template-columns: 1fr; }
 }
+
+/* Keep the full navigation in one row until there is room for every locale. */
+@media (max-width: 1240px) {
+  .topbar { gap: 12px; }
+  .topbar nav {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: #0a1120;
+    padding: 12px 20px 18px;
+    flex-direction: column;
+    align-items: stretch;
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar nav.open { display: flex; }
+  .menu { display: block; font-size: 22px; color: var(--cyan); }
+  .topbar nav a { padding: 9px 4px; font-size: 15px; }
+  [data-theme="light"] .topbar nav { background: #fff; }
+}
+
+/* Collapse only when the active language no longer fits the header row. */
+.topbar.compact-nav nav {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: #0a1120;
+  padding: 12px 20px 18px;
+  flex-direction: column;
+  align-items: stretch;
+  border-bottom: 1px solid var(--line);
+}
+.topbar.compact-nav nav.open { display: flex; }
+.topbar.compact-nav .menu { display: block; font-size: 22px; color: var(--cyan); }
+[data-theme="light"] .topbar.compact-nav nav { background: #fff; }
 
 @media (max-width: 720px) {
   .wrap { width: calc(100% - 32px); }

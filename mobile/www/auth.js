@@ -36,8 +36,8 @@ const toggle = document.querySelector('#themeToggle');
 const draw = () => {
   toggle.textContent =
     root.dataset.theme === 'dark'
-      ? 'â˜€ Light mode'
-      : 'â— Dark mode';
+      ? '☀ Light mode'
+      : '◐ Dark mode';
 };
 
 draw();

@@ -280,9 +280,14 @@
           </select>
         </div>
         <div class="chat-compose">
-          <textarea id="chatInput" maxlength="4000" rows="2" placeholder="Ask a cybersecurity question…" aria-label="Your message"></textarea>
-          <button id="chatSend" class="chat-send" type="submit" aria-label="Send message">➤</button>
-        </div>
+  <textarea id="chatInput" maxlength="4000" rows="2" placeholder="Ask a cybersecurity question…" aria-label="Your message"></textarea>
+
+  <button id="voiceInputBtn" type="button" class="chat-send" aria-label="Speak your message" title="Speak your message">
+    🎙️
+  </button>
+
+  <button id="chatSend" class="chat-send" type="submit" aria-label="Send message">➤</button>
+</div>
         <div class="chat-form-foot"><span>Enter to send · Shift+Enter for a new line</span><span id="chatCount">0 / 4000</span></div>
       </form>
     </section>
@@ -290,5 +295,7 @@
   <div id="toast" role="status" class="toast"></div>
   <script src="/script.js" defer></script>
   <script src="/chatbot.js" defer></script>
+  <script src="/voice.js" defer></script>
+  <script src="/language.js" defer></script>
 </body>
 </html>

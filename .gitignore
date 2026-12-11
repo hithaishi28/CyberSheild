@@ -8,3 +8,6 @@ uploads/*
 !uploads/.gitkeep
 .env
 backend/.env
+
+__pycache__/
+*.py[cod]

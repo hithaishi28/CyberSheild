@@ -49,7 +49,9 @@ app.config["SECRET_KEY"] = secret_key or "local-development-only-change-me"
 if os.environ.get("RENDER") == "true":
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 app.config["SESSION_COOKIE_HTTPONLY"] = True
-app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SAMESITE"] = (
+    "None" if os.environ.get("RENDER") == "true" else "Lax"
+)
 app.config["SESSION_COOKIE_SECURE"] = os.environ.get("RENDER") == "true"
 app.config["REQUIRE_LOGIN"] = True
 init_db()
@@ -82,17 +84,61 @@ def admin_required():
     return current_role() == "admin"
 
 
+
+# Allowed origins for the Capacitor mobile application.
+MOBILE_ALLOWED_ORIGINS = {
+    "https://localhost",       # Android
+    "capacitor://localhost",   # iOS
+}
+
+
 @app.after_request
 def security_headers(response):
+    # Existing security headers
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
-    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault(
+        "Referrer-Policy",
+        "strict-origin-when-cross-origin"
+    )
+
+    # Mobile app CORS configuration
+    origin = request.headers.get("Origin")
+
+    if origin in MOBILE_ALLOWED_ORIGINS:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Credentials"] = "true"
+        response.headers["Access-Control-Allow-Methods"] = (
+            "GET, POST, PUT, DELETE, OPTIONS"
+        )
+        response.headers["Access-Control-Allow-Headers"] = (
+            "Content-Type, Authorization"
+        )
+        response.headers.add("Vary", "Origin")
+
     return response
+
 
 @app.before_request
 def require_authenticated_api():
-    if request.path.startswith("/api/") and request.path not in {"/api/health", "/api/auth/login", "/api/auth/register", "/api/auth/me"} and login_required():
+
+    # Allow CORS preflight requests.
+    if request.method == "OPTIONS":
+        return None
+
+    # Existing API authentication protection.
+    if (
+        request.path.startswith("/api/")
+        and request.path not in {
+            "/api/health",
+            "/api/auth/login",
+            "/api/auth/register",
+            "/api/auth/me"
+        }
+        and login_required()
+    ):
         return error("Sign in required.", 401)
+
 
 
 @app.get("/")
@@ -105,14 +151,16 @@ def home():
 @app.get("/<page>")
 def feature_page(page):
     clean = page[:-5] if page.endswith(".html") else page
-    if page in {"auth.css", "auth.js"}:
+    if page in {"auth.css", "auth.js", "language.js"}:
+        return send_from_directory(FRONTEND_DIR, page)
+    if page == "voice.js":
         return send_from_directory(FRONTEND_DIR, page)
     if login_required():
         return redirect("/")
     if clean == "admin" and not admin_required(): return error("Administrator access required.", 403)
     if clean in PAGE_ROUTES:
         return send_from_directory(FRONTEND_DIR, PAGE_ROUTES[clean])
-    if page in {"style.css", "script.js", "chatbot.css", "chatbot.js", "auth.css", "auth.js"}:
+    if page in {"style.css", "script.js", "chatbot.css", "chatbot.js", "auth.css", "auth.js", "voice.js"}:
         return send_from_directory(FRONTEND_DIR, page)
     return error("Not found.", 404)
 

@@ -68,7 +68,11 @@
           </div>
 
           <label for="message">Paste suspicious message</label>
-          <textarea id="message" rows="6" placeholder="Paste the SMS, WhatsApp text, or email content here…"></textarea>
+         <div style="display:flex; gap:8px; align-items:stretch;">
+  <textarea id="message" rows="6" placeholder="Paste the SMS, WhatsApp text, or email content here…" style="flex:1;"></textarea>
+  <button type="button" class="btn ghost" id="detectorVoiceBtn"
+          title="Speak your message" aria-label="Speak your message">🎙️</button>
+</div>
 
           <div class="examples">
             <span>Try an example:</span>
@@ -173,6 +177,8 @@
         </div>
         <div class="chat-compose">
           <textarea id="chatInput" maxlength="4000" rows="2" placeholder="Ask about this message or cybersecurity…" aria-label="Your message"></textarea>
+          <button id="voiceInputBtn" class="chat-send" type="button"
+  title="Speak your message" aria-label="Speak your message">🎙️</button>
           <button id="chatSend" class="chat-send" type="submit" aria-label="Send message">➤</button>
         </div>
         <div class="chat-form-foot"><span>Enter to send · Shift+Enter for a new line</span><span id="chatCount">0 / 4000</span></div>
@@ -182,5 +188,7 @@
   <div id="toast" role="status" class="toast"></div>
   <script src="/script.js" defer></script>
   <script src="/chatbot.js" defer></script>
+  <script src="/voice.js" defer></script>
+  <script src="/language.js" defer></script>
 </body>
 </html>
