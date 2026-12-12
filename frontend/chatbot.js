@@ -4,10 +4,22 @@
  const close=document.querySelector('#chatClose'), fresh=document.querySelector('#chatNew'), form=document.querySelector('#chatForm'), input=document.querySelector('#chatInput');
  const log=document.querySelector('#chatMessages'), sendButton=document.querySelector('#chatSend'), language=document.querySelector('#chatLanguage'), count=document.querySelector('#chatCount');
  let conversationId=null, pending=false;
+ const fullScreenButton=document.createElement('button');
+ fullScreenButton.type='button';fullScreenButton.className='chat-head-btn chat-fullscreen-btn';fullScreenButton.textContent='⛶';
+ const fullScreenLabels={kn:{'Expand chatbot':'ಚಾಟ್‌ಬಾಟ್ ಅನ್ನು ಪೂರ್ಣ ಪರದೆಗೆ ವಿಸ್ತರಿಸಿ','Exit full screen':'ಪೂರ್ಣ ಪರದೆಯಿಂದ ಹೊರಬನ್ನಿ'},hi:{'Expand chatbot':'चैटबॉट को पूर्ण स्क्रीन में खोलें','Exit full screen':'पूर्ण स्क्रीन से बाहर आएँ'}};
+ const chatLabel=key=>window.CyberShieldI18n?.t(key)||fullScreenLabels[localStorage.getItem('cybershield-language')]?.[key]||key;
+ let fullScreen=false;
+ function updateFullScreenLabel(){const label=chatLabel(fullScreen?'Exit full screen':'Expand chatbot');fullScreenButton.title=label;fullScreenButton.setAttribute('aria-label',label);fullScreenButton.setAttribute('aria-pressed',String(fullScreen));}
+ function setFullScreen(open){fullScreen=Boolean(open);widget.classList.toggle('is-fullscreen',fullScreen);document.body.classList.toggle('chat-fullscreen-open',fullScreen);updateFullScreenLabel();}
+ updateFullScreenLabel();
+ panel.querySelector('.chat-header').insertBefore(fullScreenButton,close);
+ fullScreenButton.addEventListener('click',()=>setFullScreen(!fullScreen));
+ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&fullScreen)setFullScreen(false)});
+
  const uid=()=>crypto.randomUUID();
  const welcome=()=>`<div class="chat-welcome"><p>${t("Hello! I'm CyberShield AI, your personal Cyber Safety Assistant.")}</p><p>${t("Have a question about an online scam, suspicious message, digital fraud or cybersecurity? I'm here to help.")}</p><p>${t('Ask me anything!')}</p><div class="chat-prompts"><button type="button" data-prompt="How can I identify a phishing message?">${t('How can I identify a phishing message?')}</button><button type="button" data-prompt="What should I do if someone threatens me with digital arrest?">${t('What should I do about a digital arrest threat?')}</button><button type="button" data-prompt="Is it safe to share my OTP?">${t('Is it safe to share my OTP?')}</button><button type="button" data-prompt="How do I identify a malicious application?">${t('How do I identify a malicious app?')}</button><button type="button" data-prompt="How does CyberShield detect scams?">${t('How does CyberShield detect scams?')}</button></div></div>`;
  const scrollBottom=()=>{log.scrollTop=log.scrollHeight};
- function show(open){panel.hidden=!open;widget.classList.toggle('is-open',open);toggle.setAttribute('aria-expanded',String(open));if(open)input.focus()}
+ function show(open){if(!open)setFullScreen(false);panel.hidden=!open;widget.classList.toggle('is-open',open);toggle.setAttribute('aria-expanded',String(open));if(open)input.focus()}
  function inline(parent,text){
   const pattern=/\*\*([^*]+)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<]+)/g;let last=0,match;
   while((match=pattern.exec(text))){parent.append(document.createTextNode(text.slice(last,match.index)));
@@ -48,7 +60,7 @@
  }
  const storedLanguage=localStorage.getItem('cybershield-language');
  if(storedLanguage&&['en','kn','hi'].includes(storedLanguage))language.value=storedLanguage;
- window.addEventListener('cybershield:languagechange',event=>{if(['en','kn','hi'].includes(event.detail?.language))language.value=event.detail.language;});
+ window.addEventListener('cybershield:languagechange',event=>{if(['en','kn','hi'].includes(event.detail?.language))language.value=event.detail.language;updateFullScreenLabel();});
  toggle.addEventListener('click',()=>show(true));close.addEventListener('click',()=>show(false));
  log.addEventListener('click',event=>{const prompt=event.target.closest('[data-prompt]');if(!prompt)return;input.value=prompt.dataset.prompt;count.textContent=`${input.value.length} / 4000`;input.focus()});
  input.addEventListener('input',()=>{count.textContent=`${input.value.length} / 4000`});

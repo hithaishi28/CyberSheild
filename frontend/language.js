@@ -2291,6 +2291,15 @@ Object.assign(translations.hi, {
     "Restart quiz ↺": "क्विज़ फिर से शुरू करें ↺"
   });
 
+  Object.assign(translations.kn, {
+    "Expand chatbot": "ಚಾಟ್‌ಬಾಟ್ ಅನ್ನು ಪೂರ್ಣ ಪರದೆಗೆ ವಿಸ್ತರಿಸಿ",
+    "Exit full screen": "ಪೂರ್ಣ ಪರದೆಯಿಂದ ಹೊರಬನ್ನಿ",
+  });
+  Object.assign(translations.hi, {
+    "Expand chatbot": "चैटबॉट को पूर्ण स्क्रीन में खोलें",
+    "Exit full screen": "पूर्ण स्क्रीन से बाहर आएँ",
+  });
+
   sourceByTranslation = new Map();
   for (const locale of ["kn", "hi"]) {
     for (const [source, translated] of Object.entries(translations[locale])) {

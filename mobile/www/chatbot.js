@@ -4,6 +4,19 @@
  const close=document.querySelector('#chatClose'), fresh=document.querySelector('#chatNew'), form=document.querySelector('#chatForm'), input=document.querySelector('#chatInput');
  const log=document.querySelector('#chatMessages'), sendButton=document.querySelector('#chatSend'), language=document.querySelector('#chatLanguage'), count=document.querySelector('#chatCount');
  let conversationId=null, pending=false;
+ const fullScreenButton=document.createElement('button');
+ fullScreenButton.type='button';fullScreenButton.className='chat-head-btn chat-fullscreen-btn';fullScreenButton.textContent='⛶';
+ const fullScreenLabels={kn:{'Expand chatbot':'ಚಾಟ್‌ಬಾಟ್ ಅನ್ನು ಪೂರ್ಣ ಪರದೆಗೆ ವಿಸ್ತರಿಸಿ','Exit full screen':'ಪೂರ್ಣ ಪರದೆಯಿಂದ ಹೊರಬನ್ನಿ'},hi:{'Expand chatbot':'चैटबॉट को पूर्ण स्क्रीन में खोलें','Exit full screen':'पूर्ण स्क्रीन से बाहर आएँ'}};
+ const chatLabel=key=>window.CyberShieldI18n?.t(key)||fullScreenLabels[localStorage.getItem('cybershield-language')]?.[key]||key;
+ let fullScreen=false;
+ function updateFullScreenLabel(){const label=chatLabel(fullScreen?'Exit full screen':'Expand chatbot');fullScreenButton.title=label;fullScreenButton.setAttribute('aria-label',label);fullScreenButton.setAttribute('aria-pressed',String(fullScreen));}
+ function setFullScreen(open){fullScreen=Boolean(open);widget.classList.toggle('is-fullscreen',fullScreen);document.body.classList.toggle('chat-fullscreen-open',fullScreen);updateFullScreenLabel();}
+ updateFullScreenLabel();
+ panel.querySelector('.chat-header').insertBefore(fullScreenButton,close);
+ fullScreenButton.addEventListener('click',()=>setFullScreen(!fullScreen));
+ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&fullScreen)setFullScreen(false)});
+ window.addEventListener('cybershield:languagechange',updateFullScreenLabel);
+
 
  const uid=()=>crypto.randomUUID();
 
@@ -12,6 +25,7 @@
  const scrollBottom=()=>{log.scrollTop=log.scrollHeight};
 
  function show(open){
+  if(!open)setFullScreen(false);
   panel.hidden=!open;
   widget.classList.toggle('is-open',open);
   toggle.setAttribute('aria-expanded',String(open));

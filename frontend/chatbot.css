@@ -15,3 +15,15 @@
 [data-theme="light"] .chat-panel { color:#eef3ff; }
 [data-theme="light"] .chat-compose textarea { color:#eef3ff; background:transparent; }
 [data-theme="light"] .chat-form-top select { color:#eef3ff; background:#101a2b; }
+
+/* Full-screen reading mode for the shared assistant. */
+body.chat-fullscreen-open { overflow: hidden; }
+.chatbot.is-open.is-fullscreen { position: fixed; inset: 0; right: auto; bottom: auto; z-index: 10000; }
+.chatbot.is-open.is-fullscreen .chat-panel {
+  position: fixed; inset: 0; right: 0; bottom: 0; width: 100vw; max-width: none;
+  height: 100vh; height: 100dvh; max-height: 100dvh; min-height: 0;
+  border-radius: 0; border: 0;
+}
+@media(max-width:600px){
+  .chatbot.is-open.is-fullscreen .chat-panel { inset: 0; width: 100vw; height: 100vh; height: 100dvh; max-height: 100dvh; min-height: 0; border-radius: 0; }
+}
